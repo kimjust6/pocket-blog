@@ -17,15 +17,23 @@ function constantTimeEqual(a, b) {
 }
 
 /**
- * Verify a shared secret from env or `admin_settings` via request headers.
- * Fails closed when no secret is configured, and never accepts secrets in query strings.
+ * Verify a shared secret from env or `admin_settings` via request headers (and
+ * optionally explicit query parameter names when a caller cannot send headers).
+ * Fails closed when no secret is configured, and ignores query strings by default.
  * @param {Object} e PocketBase request event
  * @param {string} envVarName
  * @param {string} adminSettingKey
  * @param {string[]} headerNames
+ * @param {string[]} [queryParamNames=[]]
  * @returns {{ configured: boolean, authorized: boolean }}
  */
-function verifyConfiguredSecret(e, envVarName, adminSettingKey, headerNames = ["X-Webhook-Secret"]) {
+function verifyConfiguredSecret(
+    e,
+    envVarName,
+    adminSettingKey,
+    headerNames = ["X-Webhook-Secret"],
+    queryParamNames = []
+) {
     const expected = getConfigValue(envVarName, adminSettingKey);
     if (!expected) {
         return { configured: false, authorized: false };
@@ -52,6 +60,15 @@ function verifyConfiguredSecret(e, envVarName, adminSettingKey, headerNames = ["
     const authHeader = headers.authorization || headers.Authorization || "";
     if (typeof authHeader === "string" && authHeader.toLowerCase().startsWith("bearer ")) {
         candidates.push(authHeader.slice(7).trim());
+    }
+
+    if (Array.isArray(queryParamNames) && queryParamNames.length > 0) {
+        const query = reqInfo?.query || {};
+        queryParamNames.forEach((param) => {
+            if (query[param] != null && query[param] !== "") {
+                candidates.push(String(query[param]));
+            }
+        });
     }
 
     const authorized = candidates.some((val) => constantTimeEqual(val.trim(), expected));

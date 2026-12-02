@@ -60,6 +60,52 @@ describe("webhook secret verification", () => {
             { configured: true, authorized: false }
         );
     });
+
+    it("ignores query string secrets by default and only allows them when explicitly opted in", () => {
+        process.env[envKey] = "top-secret";
+
+        assert.deepEqual(
+            verifyConfiguredSecret(
+                { requestInfo: () => ({ headers: {}, query: { token: "top-secret", secret: "top-secret" } }) },
+                envKey,
+                ""
+            ),
+            { configured: true, authorized: false }
+        );
+
+        assert.deepEqual(
+            verifyConfiguredSecret(
+                { requestInfo: () => ({ headers: {}, query: { token: "top-secret" } }) },
+                envKey,
+                "",
+                ["X-Cron-Secret"],
+                ["token", "secret"]
+            ),
+            { configured: true, authorized: true }
+        );
+
+        assert.deepEqual(
+            verifyConfiguredSecret(
+                { requestInfo: () => ({ headers: {}, query: { secret: "top-secret" } }) },
+                envKey,
+                "",
+                ["X-Cron-Secret"],
+                ["token", "secret"]
+            ),
+            { configured: true, authorized: true }
+        );
+
+        assert.deepEqual(
+            verifyConfiguredSecret(
+                { requestInfo: () => ({ headers: {}, query: { token: "wrong" } }) },
+                envKey,
+                "",
+                ["X-Cron-Secret"],
+                ["token", "secret"]
+            ),
+            { configured: true, authorized: false }
+        );
+    });
 });
 
 describe("Discord messaging", () => {

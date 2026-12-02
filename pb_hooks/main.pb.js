@@ -40,11 +40,16 @@ routerAdd("GET", "/api/collection-schedule", (e) => {
         fetchAndNotifyCollectionSchedule,
     } = require(`${__hooks}/pages/utils/collection.js`);
 
+    try {
+        e.response.header().set("Cache-Control", "no-store");
+    } catch (_) {}
+
     const auth = verifyConfiguredSecret(
         e,
         "COLLECTION_CRON_SECRET",
         POCKET_ADMIN_COLLECTION_CRON_SECRET,
-        ["X-Cron-Secret", "X-Webhook-Secret"]
+        ["X-Cron-Secret", "X-Webhook-Secret"],
+        ["token", "secret"]
     );
     if (!auth.authorized) {
         return e.json(401, { error: "Unauthorized" });
