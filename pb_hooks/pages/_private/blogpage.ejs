@@ -1,5 +1,6 @@
 <script server>
     const { prepareBlogSingleViewData } = require(`${__hooks}/pages/utils/blog.js`)
+    const { IMAGE_SIZES } = require(`${__hooks}/pages/utils/constants.js`)
 
     if (typeof isClimbing === 'undefined') {
         var isClimbing = false
@@ -23,7 +24,7 @@
             <!-- Blog Image -->
             <% if (blogView.imageUrl) { %>
                 <img src="<%= blogView.imageUrl %>"
-                    <% if (blogView.imageSrcset) { %>srcset="<%= blogView.imageSrcset %>" sizes="(max-width: 1024px) 100vw, 896px"<% } %>
+                    <% if (blogView.imageSrcset) { %>srcset="<%= blogView.imageSrcset %>" sizes="<%= IMAGE_SIZES.detail %>"<% } %>
                     class="rounded-xl shadow-lg w-full h-auto max-h-96 2xl:max-h-[30rem] object-cover m-0 mb-6 blog-image-transition"
                     style="--blog-image-id: blog-image-<%= blogView.id %>; aspect-ratio: 16/9;"
                     alt="<%= blogView.coverImageAlt || blogView.title %>" width="896" height="504" fetchpriority="high" decoding="async" />

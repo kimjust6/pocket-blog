@@ -3,9 +3,14 @@
 
     if (typeof Vue === 'undefined' || typeof VueRouter === 'undefined') return;
 
-    const { ref, computed, watch, nextTick, onMounted, inject, h } = Vue;
+    const { ref, computed, watch, nextTick, onMounted, inject, h, render } = Vue;
     const { useRouter } = VueRouter;
     const DEFAULT_SITE_NAME = 'The Justin Blog';
+    const IMAGE_SIZES = (typeof window !== 'undefined' && window.BlogApi && window.BlogApi.IMAGE_SIZES) || {
+        hero: '(max-width: 1024px) 100vw, 50vw',
+        grid: '(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 350px',
+        detail: '(max-width: 1024px) 100vw, 896px',
+    };
 
     function trackPostClick(post) {
         if (!post || typeof window.gtag !== 'function') return;
@@ -116,7 +121,7 @@
                 const path = itemIsClimbing ? '/climbing' : '/blog/posts';
                 router.push({ path, query: { query } });
             }
-            return { trackPostClick, navigateToQuery };
+            return { trackPostClick, navigateToQuery, gridSizes: IMAGE_SIZES.grid };
         },
         template: `
             <router-link :to="blog.link" class="no-underline group" @click="trackPostClick(blog)">
@@ -125,7 +130,7 @@
                     <figure v-if="blog.gridImageUrl" class="h-auto md:h-48 overflow-hidden m-0 rounded-t-lg relative">
                         <img :src="blog.gridImageUrl"
                             :srcset="blog.imageSrcset || null"
-                            :sizes="blog.imageSrcset ? '(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 350px' : null"
+                            :sizes="blog.imageSrcset ? gridSizes : null"
                             :alt="blog.title"
                             class="w-full h-auto md:h-48 object-cover blog-image-transition rounded-t-lg"
                             :style="'--blog-image-id: blog-image-' + blog.id"
@@ -514,21 +519,6 @@
         `,
     };
 
-    function renderIconSvg(name, extraClass) {
-        const def = ICON_DEFS[name];
-        if (!def) return '';
-        const cls = extraClass ? ` class="${extraClass}"` : '';
-        const children = def.nodes
-            .map(([tag, attrs]) => {
-                const attrStr = Object.entries(attrs)
-                    .map(([k, v]) => `${k}="${v}"`)
-                    .join(' ');
-                return `<${tag} ${attrStr} />`;
-            })
-            .join('');
-        return `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="${def.viewBox}" fill="${def.fill || 'none'}" stroke="${def.stroke || 'currentColor'}" stroke-width="${def.strokeWidth || '2'}" stroke-linecap="round" stroke-linejoin="round"${cls}>${children}</svg>`;
-    }
-
     let prismLoadPromise = null;
 
     function loadScript(src, integrity) {
@@ -582,8 +572,9 @@
         const pres = root.querySelectorAll('pre');
         if (pres.length === 0) return;
 
-        const copySvg = renderIconSvg('copy');
-        const checkSvg = renderIconSvg('check', 'text-success');
+        const setCopyIcon = (btn, iconName, extraClass) => {
+            render(h(AppIcon, { name: iconName, iconClass: extraClass || 'h-3.5 w-3.5' }), btn);
+        };
 
         pres.forEach((pre) => {
             if (pre.dataset.copyEnhanced) return;
@@ -594,7 +585,7 @@
             copyBtn.type = 'button';
             copyBtn.className = 'btn btn-ghost btn-xs btn-circle absolute top-2 right-2 text-base-content/70 hover:text-base-content bg-base-200/80 hover:bg-base-200 transition-all';
             copyBtn.setAttribute('aria-label', 'Copy code to clipboard');
-            copyBtn.innerHTML = copySvg;
+            setCopyIcon(copyBtn, 'copy');
 
             copyBtn.addEventListener('click', (e) => {
                 e.preventDefault();
@@ -603,9 +594,9 @@
                 const text = codeEl ? codeEl.innerText : pre.innerText;
                 if (navigator.clipboard) {
                     navigator.clipboard.writeText(text).then(() => {
-                        copyBtn.innerHTML = checkSvg;
+                        setCopyIcon(copyBtn, 'check', 'h-3.5 w-3.5 text-success');
                         setTimeout(() => {
-                            copyBtn.innerHTML = copySvg;
+                            setCopyIcon(copyBtn, 'copy');
                         }, 2000);
                     });
                 }
@@ -634,7 +625,7 @@
             post: { type: Object, required: true },
         },
         setup() {
-            return { trackPostClick };
+            return { trackPostClick, heroSizes: IMAGE_SIZES.hero };
         },
         template: `
             <div class="mb-24">
@@ -647,7 +638,7 @@
                         <figure v-if="post.heroImageUrl" class="lg:w-1/2 h-auto m-0 rounded-t-lg lg:rounded-t-none lg:rounded-l-lg">
                             <img :src="post.heroImageUrl"
                                 :srcset="post.imageSrcset || null"
-                                :sizes="post.imageSrcset ? '(max-width: 1024px) 100vw, 50vw' : null"
+                                :sizes="post.imageSrcset ? heroSizes : null"
                                 :alt="post.title"
                                 class="w-full h-full object-cover blog-image-transition rounded-t-lg lg:rounded-t-none lg:rounded-l-lg"
                                 :style="'--blog-image-id: blog-image-' + post.id + '; anchor-name: --blog-image'"

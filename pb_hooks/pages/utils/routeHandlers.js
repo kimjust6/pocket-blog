@@ -1,5 +1,6 @@
 const {
     HERO_CARDS,
+    IMAGE_SIZES,
     POST_TYPE_CONFIG,
     STATIC_PAGES,
 } = require("./constants.js");
@@ -111,7 +112,7 @@ function getLcpPreload(initRoute) {
         return {
             href: initRoute.post.imageUrl,
             srcset,
-            sizes: srcset ? "(max-width: 1024px) 100vw, 896px" : null,
+            sizes: srcset ? IMAGE_SIZES.detail : null,
         };
     }
     if (initRoute.type === "posts-list") {
@@ -120,7 +121,7 @@ function getLcpPreload(initRoute) {
             return {
                 href: initRoute.heroPost.heroImageUrl,
                 srcset,
-                sizes: srcset ? "(max-width: 1024px) 100vw, 50vw" : null,
+                sizes: srcset ? IMAGE_SIZES.hero : null,
             };
         }
         if (!initRoute.isHomepage && initRoute.gridPosts?.[0]?.gridImageUrl) {
@@ -128,7 +129,7 @@ function getLcpPreload(initRoute) {
             return {
                 href: initRoute.gridPosts[0].gridImageUrl,
                 srcset,
-                sizes: srcset ? "(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 350px" : null,
+                sizes: srcset ? IMAGE_SIZES.grid : null,
             };
         }
     }

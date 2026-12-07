@@ -163,6 +163,12 @@ function getPostTypeConfig(typeOrBool) {
     return POST_TYPE_CONFIG[resolvePostType(typeOrBool)];
 }
 
+const IMAGE_SIZES = {
+    hero: "(max-width: 1024px) 100vw, 50vw",
+    grid: "(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 350px",
+    detail: "(max-width: 1024px) 100vw, 896px",
+};
+
 const HERO_CARDS = [
     {
         href: "/blog/posts",
@@ -279,6 +285,7 @@ module.exports = {
     SITE_NAVIGATION,
     SITE_SOCIALS,
     POST_TYPE_CONFIG,
+    IMAGE_SIZES,
     HERO_CARDS,
     STATIC_PAGES,
     resolvePostType,
