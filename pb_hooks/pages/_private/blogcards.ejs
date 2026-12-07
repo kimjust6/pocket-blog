@@ -1,5 +1,5 @@
 <script server>
-    const { buildBlogPostsPayload } = require(`${__hooks}/pages/utils/common.js`)
+    const { buildBlogPostsPayload } = require(`${__hooks}/pages/utils/blog.js`)
 
     if (typeof isHomepage === 'undefined') {
         var isHomepage = false
@@ -48,7 +48,7 @@
                                 <%= isClimbing ? 'Search climbing logs' : 'Search blog posts' %>
                             </label>
                             <input type="text" inputmode="search" role="searchbox" name="query" id="site-search-input"
-                                autocomplete="search" value="<%= postsPayload.rawQuery %>"
+                                autocomplete="off" value="<%= postsPayload.rawQuery %>"
                                 class="input input-bordered w-full rounded-full bg-base-100 border border-base-content/30 pl-5 pr-24 text-base focus:outline-none focus:ring-2 focus:ring-primary shadow-sm [&::-webkit-search-cancel-button]:hidden [&::-webkit-search-decoration]:hidden [&::-webkit-search-results-button]:hidden [&::-webkit-search-results-decoration]:hidden"
                                 placeholder="<%= isClimbing ? 'Search climbs or locations...' : 'Search blogs...' %>"
                                 aria-label="<%= isClimbing ? 'Search climbing logs' : 'Search blog posts' %>" />
@@ -132,9 +132,9 @@
 
                 <% if (hasNoSearchResults) { %>
                     <div class="mx-auto max-w-xl py-16 text-center">
-                        <h1 class="mb-4 text-5xl font-bold text-accent">No search results</h1>
+                        <h2 class="mb-4 text-5xl font-bold text-accent">No search results</h2>
                         <p class="mb-6 text-lg text-base-content">
-                            <%= isClimbing ? 'No climbing entries' : 'No blog posts' %> matched "<%= params.query %>".
+                            <%= isClimbing ? 'No climbing entries' : 'No blog posts' %> matched "<%= postsPayload.query %>".
                         </p>
                         <a href="<%= isClimbing ? '/climbing' : '/blog/posts' %>" class="btn btn-primary">Clear
                             Search</a>
@@ -143,7 +143,7 @@
                         <% if (hasSearchQuery) { %>
                             <div class="mb-12 pt-8 text-center">
                                 <p class="mb-4 text-lg text-base-content">Results for
-                                    <span class="text-lg text-secondary font-semibold">"<%= params.query %>"</span>
+                                    <span class="text-lg text-secondary font-semibold">"<%= postsPayload.query %>"</span>
                                 </p>
                             </div>
                             <% } else if (heroPost) { %>
@@ -174,7 +174,9 @@
                                                                     <% const gridLocationUrl=(blog.itemIsClimbing
                                                                         ? '/climbing' : '/blog/posts' ) + '?query=' +
                                                                         encodeURIComponent(blog.location); %>
-                                                                        <div onclick="event.preventDefault(); event.stopPropagation(); window.location.href='<%= gridLocationUrl %>';"
+                                                                        <div role="button" tabindex="0"
+                                                                            onclick="event.preventDefault(); event.stopPropagation(); window.location.href='<%= gridLocationUrl %>';"
+                                                                            onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();event.stopPropagation();window.location.href='<%= gridLocationUrl %>';}"
                                                                             class="location-pill">
                                                                             <%- include('icon.ejs', { name: 'location'
                                                                                 }) %>

@@ -127,7 +127,13 @@ routerAdd("GET", "/clippy/zendesk", (e) => {
 onRecordAfterCreateSuccess((e) => {
     const { processZendeskTicketEvent } = require(`${__hooks}/pages/utils/common.js`);
 
-    const data = JSON.parse(e.record.get("data"));
+    let data;
+    try {
+        data = JSON.parse(e.record.get("data"));
+    } catch (err) {
+        $app.logger().error("Invalid JSON in zendesk_tickets data", "error", err);
+        return;
+    }
     if (!data) {
         $app.logger().error(`No Data in PocketBase:`, "error");
         return;

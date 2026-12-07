@@ -12,6 +12,7 @@ const {
     getPostDateRaw,
     extractPreviewText,
     getReadingStats,
+    safeToIsoString,
 } = require("./format.js");
 
 const STATIC_PAGE_METADATA = {
@@ -181,14 +182,14 @@ function applySinglePostMetadata(singleBlog, isClimbing, metadata) {
     setOrUpdateMeta(metadata, "article:publisher", `${AUTHOR_URL}/`);
     setOrUpdateMeta(metadata, "article:section", sectionLabel);
 
-    const publishedDate = getPostDateRaw(singleBlog, isClimbing);
-    if (publishedDate) {
-        setOrUpdateMeta(metadata, "article:published_time", new Date(publishedDate).toISOString());
+    const publishedIso = safeToIsoString(getPostDateRaw(singleBlog, isClimbing));
+    if (publishedIso) {
+        setOrUpdateMeta(metadata, "article:published_time", publishedIso);
     }
 
-    const updatedDate = singleBlog.getString("updated");
-    if (updatedDate) {
-        setOrUpdateMeta(metadata, "article:modified_time", new Date(updatedDate).toISOString());
+    const updatedIso = safeToIsoString(singleBlog.getString("updated"));
+    if (updatedIso) {
+        setOrUpdateMeta(metadata, "article:modified_time", updatedIso);
     }
 
     for (let i = metadata.length - 1; i >= 0; i--) {
@@ -228,6 +229,9 @@ function applySinglePostMetadata(singleBlog, isClimbing, metadata) {
 function buildJsonLdGraph(data) {
     const metadata = data?.metadata || [];
     const metaGet = (key) => metadata.find((m) => m.name === key)?.content;
+    if (metaGet("robots") === "noindex, nofollow") {
+        return null;
+    }
     const isArticle = metaGet("og:type") === "article";
     const baseUrl = data?.baseUrl || getBaseUrl();
     const pageCanonical = metaGet("og:url") || metaGet("url") || `${baseUrl}/`;

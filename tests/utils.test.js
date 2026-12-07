@@ -3,6 +3,8 @@ const assert = require("node:assert/strict");
 
 const {
     formatDateTime,
+    safeToIsoString,
+    sanitizeHtml,
     slugifyTitle,
     getPostUrl,
     escapeXml,
@@ -10,7 +12,7 @@ const {
     extractPreviewText,
     toNoCookie,
 } = require("../pb_hooks/pages/utils/format.js");
-const { sanitizeSearchTerm } = require("../pb_hooks/pages/utils/analytics.js");
+const { sanitizeSearchTerm, trackGAEvent } = require("../pb_hooks/pages/utils/analytics.js");
 const { applyStaticPageMetadata, buildJsonLdGraph } = require("../pb_hooks/pages/utils/seo.js");
 const { constantTimeEqual, decodeHttpBody, getHttpJson } = require("../pb_hooks/pages/utils/http.js");
 const { parseCsv, buildCollectionScheduleResponse } = require("../pb_hooks/pages/utils/collection.js");
@@ -44,6 +46,23 @@ describe("format helpers", () => {
         assert.match(out, /https:\/\/www\.youtube-nocookie\.com\/embed\/abc/);
         assert.match(out, /aspect-ratio: 560 \/ 315/);
         assert.match(out, /loading="lazy"/);
+        assert.match(out, /sandbox="allow-scripts allow-same-origin allow-presentation allow-popups"/);
+    });
+
+    it("safely converts valid dates to ISO and returns null for invalid dates", () => {
+        assert.equal(safeToIsoString("2026-11-24T12:00:00Z"), "2026-11-24T12:00:00.000Z");
+        assert.equal(safeToIsoString("not-a-date"), null);
+        assert.equal(safeToIsoString(""), null);
+    });
+
+    it("sanitizes dangerous HTML tags, event handlers, and javascript URIs while keeping safe content", () => {
+        const dirty = '<p onclick="alert(1)">Hello</p><script>evil()</script><a href="javascript:alert(2)">bad</a><pre><code>const x = 1;</code></pre>';
+        const clean = sanitizeHtml(dirty);
+        assert.ok(!clean.includes("<script"));
+        assert.ok(!clean.includes("onclick="));
+        assert.ok(!clean.includes("javascript:"));
+        assert.ok(clean.includes("<p>Hello</p>"));
+        assert.ok(clean.includes("<pre><code>const x = 1;</code></pre>"));
     });
 });
 
@@ -53,6 +72,24 @@ describe("analytics & privacy helpers", () => {
         assert.equal(sanitizeSearchTerm("user@example.com"), "");
         assert.equal(sanitizeSearchTerm("https://evil.test/token"), "");
         assert.equal(sanitizeSearchTerm("my password here"), "");
+    });
+
+    it("enforces privacy flags in trackGAEvent via injected httpSend", () => {
+        let sent = null;
+        trackGAEvent(
+            "search",
+            { search_term: "vue" },
+            null,
+            {
+                getSecret: () => "ga-secret",
+                httpSend: (opts) => {
+                    sent = JSON.parse(opts.body);
+                },
+            }
+        );
+        assert.equal(sent.events[0].name, "search");
+        assert.equal(sent.events[0].params.anonymize_ip, true);
+        assert.equal(sent.events[0].params.allow_google_signals, false);
     });
 });
 
@@ -87,6 +124,8 @@ describe("seo helpers", () => {
         const types = graph["@graph"].map((n) => n["@type"]);
         assert.deepEqual(types, ["WebSite", "Person", "BreadcrumbList", "BlogPosting"]);
         assert.equal(graph["@graph"][3].wordCount, 400);
+
+        assert.equal(buildJsonLdGraph({ metadata: [{ name: "robots", content: "noindex, nofollow" }] }), null);
     });
 });
 
@@ -109,10 +148,14 @@ describe("http & config helpers", () => {
         delete process.env.TEST_POCKET_BLOG_CFG;
     });
 
-    it("builds matching PocketBase and SQL search filters", () => {
+    it("builds matching PocketBase and SQL search filters and escapes LIKE wildcards", () => {
         const filter = buildSearchFilter(["title", "tags"], "pocketbase vue");
         assert.equal(filter.filterClause, "((title ~ {:qw_0} || tags ~ {:qw_0}) && (title ~ {:qw_1} || tags ~ {:qw_1}))");
         assert.deepEqual(filter.filterParams, { qw_0: "pocketbase", qw_1: "vue" });
+
+        const wildcardFilter = buildSearchFilter(["title"], "100%_test");
+        assert.equal(wildcardFilter.sqlCondition.params.query, "%100\\%\\_test%");
+        assert.match(wildcardFilter.sqlCondition.expr, /ESCAPE '\\'/);
     });
 });
 

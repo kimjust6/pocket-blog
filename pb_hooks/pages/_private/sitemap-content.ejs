@@ -1,24 +1,16 @@
 <script server>
-  const { getSitemapData, escapeXml, getImageUrl } = require(`${__hooks}/pages/utils/common.js`)
+  const { getSitemapData } = require(`${__hooks}/pages/utils/blog.js`)
+  const { escapeXml, getImageUrl, getPostUrl, safeToIsoString } = require(`${__hooks}/pages/utils/format.js`)
   const sitemapData = getSitemapData()
   const postsBlog = (typeof blogposts !== 'undefined' ? blogposts : sitemapData.blogposts) || []
   const postsClimb = (typeof climbingposts !== 'undefined' ? climbingposts : sitemapData.climbingposts) || []
-  const toSlug = typeof slugifyTitle !== 'undefined' ? slugifyTitle : sitemapData.slugifyTitle
   const siteBaseUrl = sitemapData.baseUrl
 
   response.header('Content-Type', 'application/xml; charset=utf-8')
   response.header('Cache-Control', 'public, max-age=3600, stale-while-revalidate=86400')
 
-  const safeIsoDate = (rawDate) => {
-    if (!rawDate) return new Date().toISOString().split('.')[0] + 'Z'
-    try {
-      const d = new Date(rawDate)
-      if (isNaN(d.getTime())) return new Date().toISOString().split('.')[0] + 'Z'
-      return d.toISOString().split('.')[0] + 'Z'
-    } catch (_) {
-      return new Date().toISOString().split('.')[0] + 'Z'
-    }
-  }
+  const safeIsoDate = (rawDate) =>
+    (safeToIsoString(rawDate) || new Date().toISOString()).replace(/\.\d{3}Z$/, 'Z')
 
   const latestBlogUpdate = (postsBlog && postsBlog.length > 0)
     ? safeIsoDate(postsBlog[0].getString('updated') || postsBlog[0].getString('created'))
@@ -70,9 +62,8 @@
       const imgUrl = getImageUrl(post)
       const postTitle = post.getString('title') || 'Untitled'
       const coverAlt = post.getString('coverImageAlt') || postTitle
-      const postSlug = toSlug(postTitle) || post.id
       return renderUrl({
-        loc: `${siteBaseUrl}/blog/posts/${encodeURIComponent(postSlug)}/${post.id}`,
+        loc: `${siteBaseUrl}${getPostUrl(post.id, postTitle, false)}`,
         lastmod: safeIsoDate(post.getString('updated') || post.getString('created')),
         changefreq: 'weekly',
         priority: '0.80',
@@ -86,9 +77,8 @@
     .map((post) => {
       const imgUrl = getImageUrl(post)
       const postTitle = post.getString('title') || 'Untitled'
-      const postSlug = toSlug(postTitle) || post.id
       return renderUrl({
-        loc: `${siteBaseUrl}/climbing/${encodeURIComponent(postSlug)}/${post.id}`,
+        loc: `${siteBaseUrl}${getPostUrl(post.id, postTitle, true)}`,
         lastmod: safeIsoDate(post.getString('updated') || post.getString('date') || post.getString('created')),
         changefreq: 'weekly',
         priority: '0.70',

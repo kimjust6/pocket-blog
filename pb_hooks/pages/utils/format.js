@@ -1,5 +1,6 @@
 const {
     DEFAULT_BASE_URL,
+    resolvePostType,
     getPostTypeConfig,
 } = require("./constants.js");
 
@@ -180,19 +181,47 @@ function getReadingStats(record, isClimbing) {
 }
 
 /**
+ * Safely convert a date value to an ISO-8601 string, returning `null` if invalid.
+ * @param {string|Date|number|null|undefined} rawDate
+ * @returns {string|null}
+ */
+function safeToIsoString(rawDate) {
+    if (!rawDate) return null;
+    const d = rawDate instanceof Date ? rawDate : new Date(rawDate);
+    return Number.isNaN(d.getTime()) ? null : d.toISOString();
+}
+
+/**
+ * Strip dangerous tags, inline event handlers, and unsafe URI schemes from post HTML.
+ * @param {string} html
+ * @returns {string}
+ */
+function sanitizeHtml(html) {
+    if (!html || typeof html !== "string") return "";
+    return html
+        .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "")
+        .replace(/<object\b[^>]*>[\s\S]*?<\/object>/gi, "")
+        .replace(/<embed\b[^>]*>/gi, "")
+        .replace(/<form\b[^>]*>[\s\S]*?<\/form>/gi, "")
+        .replace(/\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "")
+        .replace(/\b(href|src)\s*=\s*(?:"\s*(?:javascript|vbscript):[^"]*"|'\s*(?:javascript|vbscript):[^']*')/gi, '$1="#"');
+}
+
+/**
  * Rewrite YouTube embeds to youtube-nocookie with responsive aspect-ratio styles.
  * @param {string} s
  * @returns {string}
  */
 function toNoCookie(s) {
     if (!s || typeof s !== "string") return "";
-    return s
+    return sanitizeHtml(s)
         .replace(/https?:\/\/(www\.)?youtube\.com\/embed\//g, "https://www.youtube-nocookie.com/embed/")
         .replace(/<iframe([^>]*?)>/gi, (match, attrs) => {
             const isYT = /youtube(-nocookie)?\.com\/embed\//.test(match);
             if (!isYT) return match;
 
             let cleanAttrs = attrs.replace(/\s+sandbox="[^"]*"/gi, "");
+            cleanAttrs += ' sandbox="allow-scripts allow-same-origin allow-presentation allow-popups"';
 
             const wMatch = cleanAttrs.match(/\bwidth=["']?(\d+)/i);
             const hMatch = cleanAttrs.match(/\bheight=["']?(\d+)/i);
@@ -301,8 +330,46 @@ function resolvePostImage(record, itemIsClimbing, thumbSpec) {
     return itemIsClimbing ? "/background.webp" : record.getString("coverImageAlt") || null;
 }
 
+/**
+ * Normalize a `blog_posts` or `climbing_posts` record into a uniform domain object (LSP).
+ * @param {Object} record
+ * @param {boolean|string} [typeOrBool]
+ * @returns {Object|null}
+ */
+function normalizePostRecord(record, typeOrBool) {
+    if (!record) return null;
+    const postType = resolvePostType(
+        typeOrBool !== undefined
+            ? typeOrBool
+            : record.collectionName === "climbing_posts" ||
+              record.collection?.name === "climbing_posts" ||
+              (typeof record.getString === "function" && !!record.getString("climbType"))
+    );
+    const isClimbing = postType === "climbing";
+    const title = record.getString("title") || "";
+    const dateRaw = getPostDateRaw(record, isClimbing);
+    const updatedRaw = record.getString("updated") || "";
+
+    return {
+        id: record.id,
+        postType,
+        isClimbing,
+        title,
+        slug: slugifyTitle(title),
+        dateRaw,
+        updatedRaw,
+        leadContent: record.getString(isClimbing ? "content" : "content1") || "",
+        secondaryContent: !isClimbing ? record.getString("content2") || "" : "",
+        coverImageAlt: record.getString("coverImageAlt") || title || null,
+        location: isClimbing ? record.getString("location") || null : null,
+        rawRecord: record,
+    };
+}
+
 module.exports = {
     formatDateTime,
+    safeToIsoString,
+    sanitizeHtml,
     getBaseUrl,
     getImageUrl,
     slugifyTitle,
@@ -315,4 +382,5 @@ module.exports = {
     toNoCookie,
     extractPostBadges,
     resolvePostImage,
+    normalizePostRecord,
 };

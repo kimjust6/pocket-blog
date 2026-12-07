@@ -28,8 +28,7 @@ html {
 
 /* Modern Sleek Scrollbar — pure bar without arrows */
 html,
-body,
-* {
+body {
     scrollbar-width: thin;
     scrollbar-color: oklch(var(--bc) / 0.22) transparent;
 }

@@ -291,7 +291,7 @@ function fetchAndNotifyCollectionSchedule(locationOverride = "", notifyFn = send
 
     const sendHttpOrThrowLocal = (label, requestOptions) => {
         try {
-            return $http.send(requestOptions);
+            return $http.send(Object.assign({ timeout: 10 }, requestOptions));
         } catch (_) {
             throw new Error(`${label} request failed.`);
         }

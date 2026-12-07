@@ -1,5 +1,5 @@
 <script server>
-    const { handleSinglePostRoute } = require(`${__hooks}/pages/utils/common.js`)
+    const { handleSinglePostRoute } = require(`${__hooks}/pages/utils/blog.js`)
     const reqObj = typeof request !== 'undefined' ? request : null
     const { isListView, isCanonicalPost, singleBlogView } = handleSinglePostRoute(false, params, data, reqObj, api, redirect)
 </script>

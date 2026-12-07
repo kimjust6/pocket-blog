@@ -161,11 +161,12 @@ const getBlogPostsByTitlePrefix = (titlePrefix) =>
  * @returns {{ filterClause: string|null, filterParams: Object, sqlCondition: Object|null }}
  */
 const buildSearchFilter = (fields, query) => {
-    const words = String(query || '').trim().split(/\s+/).filter(Boolean)
+    const words = String(query || '').trim().slice(0, 100).split(/\s+/).filter(Boolean).slice(0, 10)
     if (words.length === 0) {
         return { filterClause: null, filterParams: {}, sqlCondition: null }
     }
 
+    const escapeLike = (str) => String(str).replace(/[\\%_]/g, '\\$&')
     const filterParams = {}
     const sqlParams = {}
     const pbWordClauses = []
@@ -174,9 +175,9 @@ const buildSearchFilter = (fields, query) => {
     words.forEach((word, i) => {
         const key = words.length > 1 ? `qw_${i}` : 'query'
         filterParams[key] = word
-        sqlParams[key] = `%${word}%`
+        sqlParams[key] = `%${escapeLike(word)}%`
         pbWordClauses.push(`(${fields.map((f) => `${f} ~ {:${key}}`).join(' || ')})`)
-        sqlWordClauses.push(`(${fields.map((f) => `${f} LIKE {:${key}}`).join(' OR ')})`)
+        sqlWordClauses.push(`(${fields.map((f) => `${f} LIKE {:${key}} ESCAPE '\\'`).join(' OR ')})`)
     })
 
     return {
@@ -190,14 +191,10 @@ const buildSearchFilter = (fields, query) => {
 }
 
 /**
- * Get a paginated list of blog posts using server-side $app
- * @param {number} page - Page number (1-indexed)
- * @param {number} perPage - Items per page
- * @param {string} query - Optional search query
- * @returns {object} Object with items array (Record objects) and pagination info
+ * Shared paginated post query by postType (`'blog' | 'climbing'`), enforcing `isDeleted = false`.
  */
-const getBlogPosts = (page = 1, perPage = 6, query = '') => {
-    const cfg = getPostTypeConfig(false)
+function getPostsByType(postType, page = 1, perPage = 6, query = '', extraFilters = []) {
+    const cfg = getPostTypeConfig(postType)
     const filterClauses = []
     let filterParams = {}
     const sqlConditions = []
@@ -211,6 +208,12 @@ const getBlogPosts = (page = 1, perPage = 6, query = '') => {
         }
     }
 
+    extraFilters.forEach(({ pbClause, sqlExpr, params }) => {
+        filterClauses.push(pbClause)
+        Object.assign(filterParams, params)
+        sqlConditions.push({ expr: sqlExpr, params })
+    })
+
     return getPaginatedRecords({
         collection: cfg.collection,
         tableName: cfg.tableName,
@@ -222,6 +225,16 @@ const getBlogPosts = (page = 1, perPage = 6, query = '') => {
         sqlConditions,
     })
 }
+
+/**
+ * Get a paginated list of blog posts using server-side $app
+ * @param {number} page - Page number (1-indexed)
+ * @param {number} perPage - Items per page
+ * @param {string} query - Optional search query
+ * @returns {object} Object with items array (Record objects) and pagination info
+ */
+const getBlogPosts = (page = 1, perPage = 6, query = '') =>
+    getPostsByType('blog', page, perPage, query)
 
 /**
  * Get all blog posts (for sitemap/RSS) using server-side $app
@@ -326,38 +339,10 @@ function getCombinedHomepagePosts(page = 1, perPage = 6, query = '') {
  * @returns {object} Object with items array (Record objects) and pagination info
  */
 function getClimbingLogs(page = 1, perPage = 6, query = '', climbType = '') {
-    const cfg = getPostTypeConfig(true)
-    const filterClauses = []
-    let filterParams = {}
-    const sqlConditions = []
-
-    if (query) {
-        const search = buildSearchFilter(cfg.searchFields, query)
-        if (search.filterClause) {
-            filterClauses.push(search.filterClause)
-            filterParams = Object.assign(filterParams, search.filterParams)
-            sqlConditions.push(search.sqlCondition)
-        }
-    }
-    if (climbType) {
-        filterClauses.push("climbType = {:climbType}")
-        filterParams.climbType = climbType
-        sqlConditions.push({
-            expr: "climbType = {:climbType}",
-            params: { climbType },
-        })
-    }
-
-    return getPaginatedRecords({
-        collection: cfg.collection,
-        tableName: cfg.tableName,
-        sort: cfg.sort,
-        page,
-        perPage,
-        filterClauses,
-        filterParams,
-        sqlConditions,
-    })
+    const extraFilters = climbType
+        ? [{ pbClause: 'climbType = {:climbType}', sqlExpr: 'climbType = {:climbType}', params: { climbType } }]
+        : []
+    return getPostsByType('climbing', page, perPage, query, extraFilters)
 }
 
 /**
@@ -424,57 +409,6 @@ function getAdjacentPosts(currentRecord, isClimbing = false) {
     return { prev, next };
 }
 
-/**
- * Calculate aggregate climbing statistics for the climbing overview
- * @returns {object}
- */
-function getClimbingStats() {
-    try {
-        const records = getAllClimbingLogs("-date");
-        const totalClimbs = records.length;
-        let sends = 0;
-        let flashes = 0;
-        let onsights = 0;
-        let projects = 0;
-        const typeCounts = {};
-        const locations = new Set();
-
-        records.forEach((r) => {
-            const style = r.getString("style");
-            if (style === "Send") sends++;
-            else if (style === "Flash") flashes++;
-            else if (style === "Onsight") onsights++;
-            else if (style === "Project") projects++;
-
-            const type = r.getString("climbType") || "Other";
-            typeCounts[type] = (typeCounts[type] || 0) + 1;
-
-            const loc = r.getString("location");
-            if (loc && loc.trim()) locations.add(loc.trim());
-        });
-
-        return {
-            totalClimbs,
-            totalSends: sends + flashes + onsights,
-            flashes,
-            onsights,
-            projects,
-            uniqueLocations: locations.size,
-            typeCounts,
-        };
-    } catch (_) {
-        return {
-            totalClimbs: 0,
-            totalSends: 0,
-            flashes: 0,
-            onsights: 0,
-            projects: 0,
-            uniqueLocations: 0,
-            typeCounts: {},
-        };
-    }
-}
-
 module.exports = {
     getBlogPostById,
     getClimbingPostById,
@@ -490,7 +424,6 @@ module.exports = {
     buildSearchFilter,
     getCombinedHomepagePosts,
     getAdjacentPosts,
-    getClimbingStats,
     getAdminSetting,
     getConfigValue,
 }

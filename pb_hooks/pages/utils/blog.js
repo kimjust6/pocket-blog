@@ -17,7 +17,6 @@ const {
     getAllClimbingLogs,
     isClimbingRecord,
     getAdjacentPosts,
-    getClimbingStats,
 } = require("./pocket.js");
 const format = require("./format.js");
 const analytics = require("./analytics.js");
@@ -25,6 +24,7 @@ const seo = require("./seo.js");
 
 const {
     formatDateTime,
+    safeToIsoString,
     getBaseUrl,
     getImageUrl,
     slugifyTitle,
@@ -35,6 +35,7 @@ const {
     toNoCookie,
     extractPostBadges,
     resolvePostImage,
+    normalizePostRecord,
 } = format;
 
 const { sanitizeSearchTerm, trackGAEvent } = analytics;
@@ -50,23 +51,20 @@ const { setOrUpdateMeta, applySectionMeta, applyStaticPageMetadata, applySingleP
 function formatPostViewModel(post, isHomepage = false, isClimbing = false) {
     if (!post) return null;
     const itemIsClimbing = isClimbing || isClimbingRecord(post);
-    const title = post.getString("title") || "";
-    const slug = slugifyTitle(title);
-    const rawText = (itemIsClimbing ? post.getString("content") : post.getString("content1")) || "";
-    const previewText = extractPreviewText(rawText);
+    const normalized = normalizePostRecord(post, itemIsClimbing);
+    const previewText = extractPreviewText(normalized.leadContent);
     const { wordCount, readingTime } = getReadingStats(post, itemIsClimbing);
 
     const heroImageUrl = resolvePostImage(post, itemIsClimbing, "800x0");
     const gridImageUrl = resolvePostImage(post, itemIsClimbing, "350x0");
-    const link = getPostUrl(post.id, title, itemIsClimbing);
-    const dateRaw = getPostDateRaw(post, itemIsClimbing);
-    const formattedDate = formatDateTime(new Date(dateRaw));
+    const link = getPostUrl(normalized.id, normalized.title, itemIsClimbing);
+    const formattedDate = formatDateTime(new Date(normalized.dateRaw));
     const badges = extractPostBadges(post, itemIsClimbing, false);
 
     return {
-        id: post.id,
-        title,
-        slug,
+        id: normalized.id,
+        title: normalized.title,
+        slug: normalized.slug,
         link,
         previewText,
         heroImageUrl,
@@ -76,7 +74,7 @@ function formatPostViewModel(post, isHomepage = false, isClimbing = false) {
         wordCount,
         itemIsClimbing,
         badges,
-        location: itemIsClimbing ? post.getString("location") : null,
+        location: normalized.location,
         rawRecord: post,
     };
 }
@@ -109,12 +107,15 @@ function prepareBlogPostsViewData(blogposts, isHomepage, isClimbing, params = {}
     if (data?.metadata) {
         try {
             const cfg = getPostTypeConfig(isClimbing);
+            const currentPage = Math.max(1, parseInt(params?.page, 10) || 1);
             if (isClimbing || !isHomepage) {
+                const pageSuffix = !hasSearchQuery && currentPage > 1 ? ` - Page ${currentPage}` : "";
+                const pageQuerySuffix = !hasSearchQuery && currentPage > 1 ? `?page=${currentPage}` : "";
                 applySectionMeta(data.metadata, {
-                    title: cfg.listTitle,
-                    ogTitle: cfg.ogTitle,
+                    title: `${cfg.listTitle}${pageSuffix}`,
+                    ogTitle: `${cfg.ogTitle}${pageSuffix}`,
                     description: cfg.listDescription,
-                    url: `${getBaseUrl()}${cfg.routePrefix}`,
+                    url: `${getBaseUrl()}${cfg.routePrefix}${pageQuerySuffix}`,
                     siteName: cfg.listSiteName,
                 });
             }
@@ -145,27 +146,31 @@ function prepareBlogPostsViewData(blogposts, isHomepage, isClimbing, params = {}
 /**
  * Prepare single blog view data on the server, including metadata updates and GA view_item tracking.
  */
-function prepareBlogSingleViewData(singleBlog, isClimbing, params = {}, data = {}, req = null) {
+function prepareBlogSingleViewData(singleBlog, isClimbing, params = {}, data = {}, req = null, options = {}) {
+    const getById = options.getById || (isClimbing ? getClimbingPostById : getBlogPostById);
+    const getByPrefix = options.getByPrefix || (isClimbing ? getClimbingLogsByTitlePrefix : getBlogPostsByTitlePrefix);
+    const findAdjacent = options.getAdjacent || getAdjacentPosts;
+    const trackEvent = options.trackEvent || trackGAEvent;
+
     if (!singleBlog && (params?.title || params?.id)) {
         try {
             if (params.id) {
                 try {
-                    singleBlog = isClimbing ? getClimbingPostById(params.id) : getBlogPostById(params.id);
+                    singleBlog = getById(params.id);
                 } catch (_) {
                     singleBlog = null;
                 }
             }
 
             if (!singleBlog && params.title) {
-                const titleParam = params.title;
-                const firstWord = titleParam.split("-")[0].replace(/"/g, '\\"');
-                const possibleBlogs = isClimbing
-                    ? getClimbingLogsByTitlePrefix(firstWord)
-                    : getBlogPostsByTitlePrefix(firstWord);
-
-                const targetSlug = titleParam.toLowerCase();
-                singleBlog =
-                    possibleBlogs.find((b) => slugifyTitle(b.getString("title")) === targetSlug) || null;
+                const titleParam = String(params.title);
+                const firstWord = titleParam.split("-")[0];
+                if (firstWord) {
+                    const possibleBlogs = getByPrefix(firstWord);
+                    const targetSlug = titleParam.toLowerCase();
+                    singleBlog =
+                        possibleBlogs.find((b) => slugifyTitle(b.getString("title")) === targetSlug) || null;
+                }
             }
         } catch (error) {
             console.error("Error fetching single blog post: ", error);
@@ -184,39 +189,37 @@ function prepareBlogSingleViewData(singleBlog, isClimbing, params = {}, data = {
         }
     }
 
-    const postTitle = singleBlog.getString("title") || "";
-    trackGAEvent(
-        "view_item",
-        {
-            event_category: isClimbing ? "climbing_engagement" : "blog_engagement",
-            item_id: singleBlog.id,
-            item_name: postTitle,
-            item_category: isClimbing ? singleBlog.getString("climbType") || "" : singleBlog.getString("tags") || "",
-            author: AUTHOR_SHORT_NAME,
-        },
-        req
-    );
+    const normalized = normalizePostRecord(singleBlog, !!isClimbing);
+    if (!options?.skipAnalytics) {
+        trackEvent(
+            "view_item",
+            {
+                event_category: isClimbing ? "climbing_engagement" : "blog_engagement",
+                item_id: normalized.id,
+                item_name: normalized.title,
+                item_category: isClimbing ? singleBlog.getString("climbType") || "" : singleBlog.getString("tags") || "",
+                author: AUTHOR_SHORT_NAME,
+            },
+            req
+        );
+    }
 
     const cfg = getPostTypeConfig(isClimbing);
     const imageUrl = resolvePostImage(singleBlog, isClimbing, "1000x0");
     const badges = extractPostBadges(singleBlog, isClimbing, true);
 
-    const dateRaw = getPostDateRaw(singleBlog, isClimbing);
-    const formattedDate = formatDateTime(new Date(dateRaw));
+    const formattedDate = formatDateTime(new Date(normalized.dateRaw));
+    const formattedUpdated = normalized.updatedRaw ? formatDateTime(new Date(normalized.updatedRaw)) : null;
 
-    const updatedRaw = singleBlog.getString("updated");
-    const formattedUpdated = updatedRaw ? formatDateTime(new Date(updatedRaw)) : null;
+    const cleanContent = toNoCookie(normalized.leadContent);
+    const cleanContent2 = normalized.secondaryContent ? toNoCookie(normalized.secondaryContent) : null;
 
-    const cleanContent = toNoCookie(singleBlog.getString(isClimbing ? "content" : "content1"));
-    const cleanContent2 =
-        !isClimbing && singleBlog.getString("content2") ? toNoCookie(singleBlog.getString("content2")) : null;
-
-    const coverImageAlt = singleBlog.getString("coverImageAlt") || postTitle || null;
-    const dateIso = dateRaw ? new Date(dateRaw).toISOString() : null;
-    const updatedIso = updatedRaw ? new Date(updatedRaw).toISOString() : null;
+    const coverImageAlt = normalized.coverImageAlt;
+    const dateIso = safeToIsoString(normalized.dateRaw);
+    const updatedIso = safeToIsoString(normalized.updatedRaw);
     const { wordCount, readingTime } = getReadingStats(singleBlog, isClimbing);
 
-    const adjacent = getAdjacentPosts(singleBlog, isClimbing);
+    const adjacent = findAdjacent(singleBlog, isClimbing);
     const formatAdjacent = (p) => {
         if (!p) return null;
         const t = p.getString("title") || "";
@@ -230,9 +233,9 @@ function prepareBlogSingleViewData(singleBlog, isClimbing, params = {}, data = {
     };
 
     return {
-        id: singleBlog.id,
+        id: normalized.id,
         rawBlog: singleBlog,
-        title: postTitle,
+        title: normalized.title,
         imageUrl,
         coverImageAlt,
         badges,
@@ -336,10 +339,13 @@ function serializeSinglePostPayload(view, isClimbing) {
             id: view.id,
             title: view.title,
             imageUrl: view.imageUrl,
+            coverImageAlt: view.coverImageAlt || null,
             badges: view.badges || [],
             isClimbing: !!view.isClimbing,
             formattedDate: view.formattedDate,
             formattedUpdated: view.formattedUpdated,
+            dateIso: view.dateIso || null,
+            updatedIso: view.updatedIso || null,
             readingTime: view.readingTime || null,
             wordCount: view.wordCount || 0,
             cleanContent: view.cleanContent,
@@ -358,7 +364,7 @@ function serializeSinglePostPayload(view, isClimbing) {
  */
 function buildSinglePostPayload(isClimbing, params = {}, req = null, data = {}) {
     const metaCtx = data && data.metadata ? data : Object.assign({}, data || {}, { metadata: [] });
-    const view = prepareBlogSingleViewData(null, !!isClimbing, params, metaCtx, req);
+    const view = prepareBlogSingleViewData(null, !!isClimbing, params, metaCtx, req, { skipAnalytics: true });
     return serializeSinglePostPayload(view, isClimbing);
 }
 
@@ -453,6 +459,5 @@ module.exports = Object.assign(
         buildBlogPostsPayload,
         buildSinglePostPayload,
         getAdjacentPosts,
-        getClimbingStats,
     }
 );

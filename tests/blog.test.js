@@ -5,11 +5,14 @@ const {
     getReadingStats,
     extractPostBadges,
     resolvePostImage,
+    normalizePostRecord,
 } = require("../pb_hooks/pages/utils/format.js");
+const { getPostTypeConfig } = require("../pb_hooks/pages/utils/constants.js");
 const {
     formatPostViewModel,
     serializePostCard,
     prepareBlogPostsViewData,
+    prepareBlogSingleViewData,
 } = require("../pb_hooks/pages/utils/blog.js");
 const { applySinglePostMetadata } = require("../pb_hooks/pages/utils/seo.js");
 
@@ -90,6 +93,11 @@ describe("blog format & view-model helpers", () => {
         const devMeta = [];
         prepareBlogPostsViewData({ items: [p1] }, false, false, {}, null, { metadata: devMeta });
         assert.equal(devMeta.find((m) => m.name === "og:title")?.content, "The Development Blog");
+
+        const page2Meta = [];
+        prepareBlogPostsViewData({ items: [p1] }, false, false, { page: "2" }, null, { metadata: page2Meta });
+        assert.equal(page2Meta.find((m) => m.name === "title")?.content, "The Dev Blog | Justin Kim - Page 2");
+        assert.match(page2Meta.find((m) => m.name === "og:url")?.content || "", /\/blog\/posts\?page=2$/);
     });
 
     it("applies single post metadata cleanly without duplicate article:tag entries", () => {
@@ -113,5 +121,47 @@ describe("blog format & view-model helpers", () => {
         assert.deepEqual(tags, ["Sport", "5.11a"]);
         const desc = metadata.find((m) => m.name === "description")?.content;
         assert.ok(desc.length <= 158 && desc.endsWith("..."));
+
+        const badDateRec = makeRecord("c10", { title: "Bad Date", content: "<p>Hi</p>", date: "not-a-date", updated: "bad" }, "climbing_posts");
+        assert.doesNotThrow(() => applySinglePostMetadata(badDateRec, true, []));
+    });
+
+    it("normalizes blog and climbing records uniformly and supports postType keys", () => {
+        assert.equal(getPostTypeConfig("climbing").collection, "climbing_posts");
+        assert.equal(getPostTypeConfig("blog").collection, "blog_posts");
+
+        const blogRec = makeRecord("b2", { title: "Typed Post", content1: "<p>One</p>", content2: "<p>Two</p>", manualPublishDate: "2026-12-01" });
+        const normBlog = normalizePostRecord(blogRec, "blog");
+        assert.equal(normBlog.postType, "blog");
+        assert.equal(normBlog.isClimbing, false);
+        assert.equal(normBlog.secondaryContent, "<p>Two</p>");
+
+        const climbRec = makeRecord("c2", { title: "Slab", content: "<p>Beta</p>", date: "2026-12-02", location: "Basecamp" }, "climbing_posts");
+        const normClimb = normalizePostRecord(climbRec, "climbing");
+        assert.equal(normClimb.postType, "climbing");
+        assert.equal(normClimb.isClimbing, true);
+        assert.equal(normClimb.location, "Basecamp");
+    });
+
+    it("supports dependency injection in prepareBlogSingleViewData without global $app", () => {
+        const rec = makeRecord("b99", { title: "Injected Post", content1: "<p>Hello</p>", manualPublishDate: "2026-12-01T10:00:00Z" });
+        const tracked = [];
+        const view = prepareBlogSingleViewData(
+            null,
+            false,
+            { id: "b99" },
+            { metadata: [] },
+            null,
+            {
+                getById: (id) => (id === "b99" ? rec : null),
+                getAdjacent: () => ({ prev: null, next: null }),
+                trackEvent: (name, params) => tracked.push({ name, params }),
+            }
+        );
+
+        assert.equal(view.id, "b99");
+        assert.equal(view.title, "Injected Post");
+        assert.equal(tracked.length, 1);
+        assert.equal(tracked[0].name, "view_item");
     });
 });

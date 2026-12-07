@@ -3,8 +3,9 @@
 
     if (typeof Vue === 'undefined' || typeof VueRouter === 'undefined') return;
 
-    const { ref, computed, watch } = Vue;
+    const { ref, computed, watch, nextTick, onMounted, inject, h } = Vue;
     const { useRouter } = VueRouter;
+    const DEFAULT_SITE_NAME = 'The Justin Blog';
 
     function trackPostClick(post) {
         if (!post || typeof window.gtag !== 'function') return;
@@ -19,17 +20,17 @@
             viewBox: '0 0 24 24',
             fill: 'none',
             defaultClass: 'inline-block h-6 w-6 stroke-current',
-            paths: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />',
+            nodes: [['path', { 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'stroke-width': '2', d: 'M4 6h16M4 12h16M4 18h16' }]],
         },
         sun: {
             viewBox: '0 0 24 24',
             defaultClass: 'h-5 w-5 fill-transparent stroke-accent group-hover:fill-accent group-hover:scale-110 transition-all duration-200',
-            paths: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />',
+            nodes: [['path', { 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'stroke-width': '2', d: 'M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z' }]],
         },
         moon: {
             viewBox: '0 0 24 24',
             defaultClass: 'h-5 w-5 fill-transparent stroke-accent group-hover:fill-accent group-hover:scale-110 transition-all duration-200',
-            paths: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />',
+            nodes: [['path', { 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'stroke-width': '2', d: 'M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z' }]],
         },
         back: {
             width: '16',
@@ -40,27 +41,27 @@
             strokeWidth: '2',
             strokeLinecap: 'round',
             strokeLinejoin: 'round',
-            paths: '<path d="m12 19-7-7 7-7" /><path d="M19 12H5" />',
+            nodes: [['path', { d: 'm12 19-7-7 7-7' }], ['path', { d: 'M19 12H5' }]],
         },
         close: {
             viewBox: '0 0 24 24',
             fill: 'none',
             stroke: 'currentColor',
             defaultClass: 'h-4 w-4',
-            paths: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />',
+            nodes: [['path', { 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'stroke-width': '2', d: 'M6 18L18 6M6 6l12 12' }]],
         },
         search: {
             viewBox: '0 0 24 24',
             fill: 'none',
             stroke: 'currentColor',
             defaultClass: 'h-4 w-4',
-            paths: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />',
+            nodes: [['path', { 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'stroke-width': '2', d: 'M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z' }]],
         },
         location: {
             viewBox: '0 0 20 20',
             fill: 'currentColor',
             defaultClass: 'h-3.5 w-3.5',
-            paths: '<path fill-rule="evenodd" d="M5.05 4.05a7 7 0 119.9 9.9L10 18.9l-4.95-4.95a7 7 0 010-9.9zM10 11a2 2 0 100-4 2 2 0 000 4z" clip-rule="evenodd" />',
+            nodes: [['path', { 'fill-rule': 'evenodd', d: 'M5.05 4.05a7 7 0 119.9 9.9L10 18.9l-4.95-4.95a7 7 0 010-9.9zM10 11a2 2 0 100-4 2 2 0 000 4z', 'clip-rule': 'evenodd' }]],
         },
         mountain: {
             width: '16',
@@ -71,7 +72,7 @@
             strokeWidth: '2',
             strokeLinecap: 'round',
             strokeLinejoin: 'round',
-            paths: '<path d="m8 3 4 8 5-5 5 15H2L8 3z" /><path d="M4.14 15.08c2.62-1.57 5.24-1.43 7.86.42 2.74 1.94 5.49 2 8.23.19" />',
+            nodes: [['path', { d: 'm8 3 4 8 5-5 5 15H2L8 3z' }], ['path', { d: 'M4.14 15.08c2.62-1.57 5.24-1.43 7.86.42 2.74 1.94 5.49 2 8.23.19' }]],
         },
         code: {
             width: '16',
@@ -82,7 +83,7 @@
             strokeWidth: '2',
             strokeLinecap: 'round',
             strokeLinejoin: 'round',
-            paths: '<polyline points="16 18 22 12 16 6" /><polyline points="8 6 2 12 8 18" />',
+            nodes: [['polyline', { points: '16 18 22 12 16 6' }], ['polyline', { points: '8 6 2 12 8 18' }]],
         },
         portfolio: {
             viewBox: '0 0 24 24',
@@ -92,13 +93,13 @@
             strokeLinecap: 'round',
             strokeLinejoin: 'round',
             defaultClass: 'w-6 h-6 group-hover:scale-110 transition-transform duration-200',
-            paths: '<path d="M20 16V7a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v9m16 0H4m16 0 1.28 2.55a1 1 0 0 1-.9 1.45H3.62a1 1 0 0 1-.9-1.45L4 16" /><path d="m10 9-2 2 2 2m4-4 2 2-2 2" />',
+            nodes: [['path', { d: 'M20 16V7a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v9m16 0H4m16 0 1.28 2.55a1 1 0 0 1-.9 1.45H3.62a1 1 0 0 1-.9-1.45L4 16' }], ['path', { d: 'm10 9-2 2 2 2m4-4 2 2-2 2' }]],
         },
         github: {
             viewBox: '0 0 24 24',
             fill: 'currentColor',
             defaultClass: 'w-6 h-6 group-hover:scale-110 transition-transform duration-200',
-            paths: '<path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"/>',
+            nodes: [['path', { d: 'M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z' }]],
         },
         instagram: {
             viewBox: '0 0 24 24',
@@ -108,13 +109,13 @@
             strokeLinecap: 'round',
             strokeLinejoin: 'round',
             defaultClass: 'w-6 h-6 group-hover:scale-110 transition-transform duration-200',
-            paths: '<rect width="20" height="20" x="2" y="2" rx="5" ry="5" /><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" /><line x1="17.5" x2="17.51" y1="6.5" y2="6.5" />',
+            nodes: [['rect', { width: '20', height: '20', x: '2', y: '2', rx: '5', ry: '5' }], ['path', { d: 'M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z' }], ['line', { x1: '17.5', x2: '17.51', y1: '6.5', y2: '6.5' }]],
         },
         bluesky: {
             viewBox: '0 0 16 16',
             fill: 'currentColor',
             defaultClass: 'w-6 h-6 group-hover:scale-110 transition-transform duration-200',
-            paths: '<path d="M3.468 1.948C5.303 3.325 7.276 6.118 8 7.616c.725-1.498 2.698-4.29 4.532-5.668C13.855.955 16 .186 16 2.632c0 .489-.28 4.105-.444 4.692-.572 2.04-2.653 2.561-4.504 2.246 3.236.551 4.06 2.375 2.281 4.2-3.376 3.464-4.852-.87-5.23-1.98-.07-.204-.103-.3-.103-.218 0-.081-.033.014-.102.218-.379 1.11-1.855 5.444-5.231 1.98-1.778-1.825-.955-3.65 2.28-4.2-1.85.315-3.932-.205-4.503-2.246C.28 6.737 0 3.12 0 2.632 0 .186 2.145.955 3.468 1.948"/>',
+            nodes: [['path', { d: 'M3.468 1.948C5.303 3.325 7.276 6.118 8 7.616c.725-1.498 2.698-4.29 4.532-5.668C13.855.955 16 .186 16 2.632c0 .489-.28 4.105-.444 4.692-.572 2.04-2.653 2.561-4.504 2.246 3.236.551 4.06 2.375 2.281 4.2-3.376 3.464-4.852-.87-5.23-1.98-.07-.204-.103-.3-.103-.218 0-.081-.033.014-.102.218-.379 1.11-1.855 5.444-5.231 1.98-1.778-1.825-.955-3.65 2.28-4.2-1.85.315-3.932-.205-4.503-2.246C.28 6.737 0 3.12 0 2.632 0 .186 2.145.955 3.468 1.948' }]],
         },
         rss: {
             viewBox: '0 0 24 24',
@@ -124,7 +125,7 @@
             strokeLinecap: 'round',
             strokeLinejoin: 'round',
             defaultClass: 'w-4 h-4 inline-block',
-            paths: '<path d="M4 11a9 9 0 0 1 9 9"/><path d="M4 4a16 16 0 0 1 16 16"/><circle cx="5" cy="19" r="1"/>',
+            nodes: [['path', { d: 'M4 11a9 9 0 0 1 9 9' }], ['path', { d: 'M4 4a16 16 0 0 1 16 16' }], ['circle', { cx: '5', cy: '19', r: '1' }]],
         },
         clock: {
             width: '14',
@@ -135,7 +136,7 @@
             strokeWidth: '2',
             strokeLinecap: 'round',
             strokeLinejoin: 'round',
-            paths: '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
+            nodes: [['circle', { cx: '12', cy: '12', r: '10' }], ['polyline', { points: '12 6 12 12 16 14' }]],
         },
         next: {
             width: '16',
@@ -146,7 +147,7 @@
             strokeWidth: '2',
             strokeLinecap: 'round',
             strokeLinejoin: 'round',
-            paths: '<path d="m12 5 7 7-7 7"/><path d="M5 12h14"/>',
+            nodes: [['path', { d: 'm12 5 7 7-7 7' }], ['path', { d: 'M5 12h14' }]],
         },
         copy: {
             width: '16',
@@ -157,7 +158,7 @@
             strokeWidth: '2',
             strokeLinecap: 'round',
             strokeLinejoin: 'round',
-            paths: '<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
+            nodes: [['rect', { width: '14', height: '14', x: '8', y: '8', rx: '2', ry: '2' }], ['path', { d: 'M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2' }]],
         },
         check: {
             width: '16',
@@ -168,7 +169,7 @@
             strokeWidth: '2',
             strokeLinecap: 'round',
             strokeLinejoin: 'round',
-            paths: '<polyline points="20 6 9 17 4 12"/>',
+            nodes: [['polyline', { points: '20 6 9 17 4 12' }]],
         },
     };
 
@@ -180,26 +181,29 @@
             svgId: { type: String, default: null },
         },
         setup(props) {
-            const def = computed(() => ICON_DEFS[String(props.name || '').toLowerCase()] || null);
-            const resolvedClass = computed(() => props.iconClass || def.value?.defaultClass || null);
-            return { def, resolvedClass };
+            return () => {
+                const def = ICON_DEFS[String(props.name || '').toLowerCase()];
+                if (!def) return null;
+                return h(
+                    'svg',
+                    {
+                        id: props.svgId || undefined,
+                        xmlns: 'http://www.w3.org/2000/svg',
+                        width: def.width || undefined,
+                        height: def.height || undefined,
+                        viewBox: def.viewBox,
+                        fill: def.fill || undefined,
+                        stroke: def.stroke || undefined,
+                        'stroke-width': def.strokeWidth || undefined,
+                        'stroke-linecap': def.strokeLinecap || undefined,
+                        'stroke-linejoin': def.strokeLinejoin || undefined,
+                        class: props.iconClass || def.defaultClass || undefined,
+                        'aria-hidden': 'true',
+                    },
+                    def.nodes.map(([tag, attrs]) => h(tag, attrs))
+                );
+            };
         },
-        template: `
-            <svg v-if="def"
-                :id="svgId"
-                xmlns="http://www.w3.org/2000/svg"
-                :width="def.width || null"
-                :height="def.height || null"
-                :viewBox="def.viewBox"
-                :fill="def.fill || null"
-                :stroke="def.stroke || null"
-                :stroke-width="def.strokeWidth || null"
-                :stroke-linecap="def.strokeLinecap || null"
-                :stroke-linejoin="def.strokeLinejoin || null"
-                :class="resolvedClass"
-                aria-hidden="true"
-                v-html="def.paths" />
-        `,
     };
 
     const PostBadgeList = {
@@ -232,7 +236,11 @@
             <div :class="wrapClass">
                 <template v-for="(badge, idx) in badges" :key="idx + '-' + (badge.text || badge)">
                     <span v-if="stopPropagation"
+                        role="button"
+                        tabindex="0"
                         @click.prevent.stop="onBadgeClick(badge)"
+                        @keydown.enter.prevent.stop="onBadgeClick(badge)"
+                        @keydown.space.prevent.stop="onBadgeClick(badge)"
                         class="badge tag-pill"
                         :class="sizeClass">
                         <app-icon v-if="badge.isLocation" name="location"
@@ -278,7 +286,11 @@
                             :fetchpriority="isLcp ? 'high' : null"
                             :loading="isLcp ? null : 'lazy'" />
                         <div v-if="blog.location"
+                            role="button"
+                            tabindex="0"
                             @click.prevent.stop="navigateToQuery(blog.itemIsClimbing, blog.location)"
+                            @keydown.enter.prevent.stop="navigateToQuery(blog.itemIsClimbing, blog.location)"
+                            @keydown.space.prevent.stop="navigateToQuery(blog.itemIsClimbing, blog.location)"
                             class="location-pill">
                             <app-icon name="location" />
                             {{ blog.location }}
@@ -330,7 +342,7 @@
         name: 'HeroSection',
         components: { AppIcon },
         props: {
-            siteName: { type: String, default: 'The Justin Blog' },
+            siteName: { type: String, default: DEFAULT_SITE_NAME },
             socials: { type: Array, default: () => [] },
         },
         setup() {
@@ -426,11 +438,10 @@
                 <div class="relative w-full max-w-xl">
                     <label for="site-search-input" class="sr-only">{{ label }}</label>
                     <input type="text" inputmode="search" role="searchbox" name="query" id="site-search-input"
-                        autocomplete="search" :value="modelValue" @input="onInput" ref="inputRef"
+                        autocomplete="off" :value="modelValue" @input="onInput" ref="inputRef"
                         class="input input-bordered w-full rounded-full bg-base-100 border border-base-content/30 pl-5 pr-24 text-base focus:outline-none focus:ring-2 focus:ring-primary shadow-sm [&::-webkit-search-cancel-button]:hidden [&::-webkit-search-decoration]:hidden [&::-webkit-search-results-button]:hidden [&::-webkit-search-results-decoration]:hidden"
                         :placeholder="placeholder"
-                        :aria-label="label"
-                        @keydown.enter.prevent="onSubmit" />
+                        :aria-label="label" />
                     <div class="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-1" style="right: 0.75rem;">
                         <span v-if="loading && modelValue" class="loading loading-spinner loading-xs text-primary mr-1" aria-hidden="true"></span>
                         <button v-show="modelValue" @click="onClear"
@@ -438,7 +449,7 @@
                             type="button" aria-label="Clear search">
                             <app-icon name="close" />
                         </button>
-                        <button type="submit" @click.prevent="onSubmit"
+                        <button type="submit"
                             class="btn btn-primary btn-sm btn-circle shrink-0" aria-label="Submit search">
                             <app-icon name="search" />
                         </button>
@@ -499,12 +510,13 @@
                 <div class="menu menu-horizontal mx-2 flex-1 px-2">
                     <router-link to="/"
                         class="font-medium hover:text-secondary transition-colors duration-200 no-underline text-base-content"
-                        :aria-current="$route.path === '/' ? 'page' : 'false'">Home</router-link>
+                        :aria-current="$route.path === '/' ? 'page' : null">Home</router-link>
                 </div>
                 <div class="hidden flex-none lg:flex items-center gap-6 px-2 text-sm">
                     <router-link v-for="item in navigation" :key="item.url" :to="item.url"
-                        class="font-medium hover:text-secondary transition-colors duration-200 no-underline"
-                        :class="$route.path === item.url ? 'text-accent' : 'text-base-content'">
+                        class="font-medium hover:text-secondary transition-colors duration-200 no-underline text-base-content"
+                        active-class="text-accent"
+                        :aria-current="$route.path.startsWith(item.url) ? 'page' : null">
                         {{ item.title }}
                     </router-link>
                 </div>
@@ -580,12 +592,14 @@
     const NotFoundView = {
         name: 'NotFoundView',
         props: {
-            siteName: { type: String, default: 'The Justin Blog' },
+            siteName: { type: String, default: DEFAULT_SITE_NAME },
             onEnter: { type: Function, default: null },
         },
         setup(props) {
+            const appConfig = inject('appConfig', {});
+            const resolvedSiteName = props.siteName || appConfig.siteName || DEFAULT_SITE_NAME;
             if (typeof props.onEnter === 'function') props.onEnter();
-            document.title = props.siteName;
+            document.title = `404 - Page Not Found | ${resolvedSiteName}`;
             return {};
         },
         template: `
@@ -603,16 +617,18 @@
         name: 'StaticPageView',
         props: {
             heading: { type: String, default: '' },
-            text: { type: String, required: true },
-            siteName: { type: String, default: 'The Justin Blog' },
+            sections: { type: Array, default: () => [] },
+            siteName: { type: String, default: DEFAULT_SITE_NAME },
             onEnter: { type: Function, default: null },
         },
         setup(props) {
+            const appConfig = inject('appConfig', {});
+            const resolvedSiteName = props.siteName || appConfig.siteName || DEFAULT_SITE_NAME;
             if (typeof props.onEnter === 'function') props.onEnter();
             watch(
-                () => props.text,
+                () => props.heading,
                 () => {
-                    document.title = props.siteName;
+                    document.title = props.heading ? `${props.heading} | ${resolvedSiteName}` : resolvedSiteName;
                 },
                 { immediate: true }
             );
@@ -621,8 +637,27 @@
         template: `
             <div class="mx-auto max-w-4xl px-4 py-12">
                 <h1 v-if="heading" class="text-3xl font-bold mb-6 text-accent">{{ heading }}</h1>
-                <p class="text-base-content">{{ text }}</p>
+                <div class="space-y-6 text-base-content">
+                    <section v-for="sec in sections" :key="sec.title">
+                        <h2 class="text-xl font-semibold text-secondary mb-2">{{ sec.title }}</h2>
+                        <p class="leading-relaxed">{{ sec.body }}</p>
+                    </section>
+                </div>
             </div>
+        `,
+    };
+
+    const RouteErrorView = {
+        name: 'RouteErrorView',
+        emits: ['retry'],
+        template: `
+            <section class="flex min-h-[calc(100vh-12rem)] flex-col items-center justify-center bg-base-200 px-6 py-16 text-center">
+                <h1 class="mb-4 text-4xl font-bold text-accent">Unable to load content</h1>
+                <p class="mb-6 text-lg text-base-content">
+                    Something went wrong while fetching this page. Please check your connection and try again.
+                </p>
+                <button type="button" @click="$emit('retry')" class="btn btn-primary">Retry</button>
+            </section>
         `,
     };
 
@@ -630,16 +665,74 @@
         const def = ICON_DEFS[name];
         if (!def) return '';
         const cls = extraClass ? ` class="${extraClass}"` : '';
-        return `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="${def.viewBox}" fill="${def.fill || 'none'}" stroke="${def.stroke || 'currentColor'}" stroke-width="${def.strokeWidth || '2'}" stroke-linecap="round" stroke-linejoin="round"${cls}>${def.paths}</svg>`;
+        const children = def.nodes
+            .map(([tag, attrs]) => {
+                const attrStr = Object.entries(attrs)
+                    .map(([k, v]) => `${k}="${v}"`)
+                    .join(' ');
+                return `<${tag} ${attrStr} />`;
+            })
+            .join('');
+        return `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="${def.viewBox}" fill="${def.fill || 'none'}" stroke="${def.stroke || 'currentColor'}" stroke-width="${def.strokeWidth || '2'}" stroke-linecap="round" stroke-linejoin="round"${cls}>${children}</svg>`;
+    }
+
+    let prismLoadPromise = null;
+
+    function loadScript(src, integrity) {
+        return new Promise((resolve, reject) => {
+            const s = document.createElement('script');
+            s.src = src;
+            s.integrity = integrity;
+            s.crossOrigin = 'anonymous';
+            s.referrerPolicy = 'no-referrer';
+            s.onload = resolve;
+            s.onerror = reject;
+            document.head.appendChild(s);
+        });
+    }
+
+    function ensurePrismLoaded() {
+        if (typeof window === 'undefined' || typeof document === 'undefined') return Promise.resolve();
+        if (window.Prism && typeof window.Prism.highlightAllUnder === 'function') return Promise.resolve();
+        if (prismLoadPromise) return prismLoadPromise;
+
+        if (!document.querySelector('link[data-prism-theme]')) {
+            const link = document.createElement('link');
+            link.rel = 'stylesheet';
+            link.href = 'https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css';
+            link.integrity = 'sha512-vswe+cgvic/XBoF1OcM/TeJ2FW0OofqAVdCZiEYkd6dwGXthvkSFWOoGGJgS2CW70VK5dQM5Oh+7ne47s74VTg==';
+            link.crossOrigin = 'anonymous';
+            link.referrerPolicy = 'no-referrer';
+            link.setAttribute('data-prism-theme', 'true');
+            document.head.appendChild(link);
+        }
+
+        prismLoadPromise = loadScript(
+            'https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js',
+            'sha512-7Z9J3l1+EYfeaPKcGXu3MS/7T+w19WtKQY/n+xzmw4hZhJ9tyYmcUS+4QqAlzhicE5LAfMQSF3iFTK9bQdTxXg=='
+        ).then(() =>
+            loadScript(
+                'https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/plugins/autoloader/prism-autoloader.min.js',
+                'sha512-SkmBfuA2hqjzEVpmnMt/LINrjop3GKWqsuLSSB3e7iBmYK7JuWw4ldmmxwD9mdm2IRTTi0OxSAfEGvgEi0i2Kw=='
+            )
+        ).catch((err) => {
+            prismLoadPromise = null;
+            console.debug('PrismJS lazy load skipped:', err);
+        });
+
+        return prismLoadPromise;
     }
 
     function enhanceCodeBlocks(container) {
         const root = container || (typeof document !== 'undefined' ? document.querySelector('main.prose') : null);
         if (!root) return;
+        const pres = root.querySelectorAll('pre');
+        if (pres.length === 0) return;
+
         const copySvg = renderIconSvg('copy');
         const checkSvg = renderIconSvg('check', 'text-success');
 
-        root.querySelectorAll('pre').forEach((pre) => {
+        pres.forEach((pre) => {
             if (pre.dataset.copyEnhanced) return;
             pre.dataset.copyEnhanced = 'true';
             pre.style.position = 'relative';
@@ -667,18 +760,179 @@
 
             pre.appendChild(copyBtn);
         });
+
+        if (root.querySelector('pre code')) {
+            ensurePrismLoaded().then(() => {
+                if (window.Prism && typeof window.Prism.highlightAllUnder === 'function') {
+                    window.Prism.highlightAllUnder(root);
+                }
+            });
+        }
     }
 
     if (typeof document !== 'undefined') {
         document.addEventListener('DOMContentLoaded', () => enhanceCodeBlocks());
     }
 
+    const HeroPostCard = {
+        name: 'HeroPostCard',
+        components: { AppIcon, PostBadgeList },
+        props: {
+            post: { type: Object, required: true },
+        },
+        setup() {
+            return { trackPostClick };
+        },
+        template: `
+            <div class="mb-24">
+                <router-link :to="post.link" class="no-underline group" @click="trackPostClick(post)">
+                    <div class="card w-full lg:card-side glass-card shadow-2xl lg:shadow-xl blog-card-transition overflow-hidden rounded-xl relative"
+                        :style="'--blog-card-id: blog-card-' + post.id">
+                        <span
+                            class="absolute py-1 px-2 sm:py-2 sm:px-4 bg-accent/90 backdrop-blur-md border border-accent-content/20 shadow-lg text-accent-content text-xs md:text-sm lg:text-base font-semibold uppercase tracking-wide z-10 rounded-full"
+                            style="position-anchor: --blog-image; bottom:calc(anchor(bottom) + 0.75rem); left:calc(anchor(left) + 0.75rem); view-transition-name: latest-post-badge">Latest Post</span>
+                        <figure v-if="post.heroImageUrl" class="lg:w-1/2 h-auto m-0 rounded-t-lg lg:rounded-t-none lg:rounded-l-lg">
+                            <img :src="post.heroImageUrl" :alt="post.title"
+                                class="w-full h-full object-cover blog-image-transition rounded-t-lg lg:rounded-t-none lg:rounded-l-lg"
+                                :style="'--blog-image-id: blog-image-' + post.id + '; anchor-name: --blog-image'"
+                                width="610" height="407" fetchpriority="high" decoding="async" />
+                        </figure>
+                        <div class="card-body lg:w-1/2 justify-center blog-body-transition p-8 md:p-12">
+                            <h2 class="card-title text-3xl md:text-4xl font-bold text-secondary mt-0 blog-title-transition"
+                                :style="'--blog-title-id: blog-title-' + post.id">
+                                {{ post.title }}
+                            </h2>
+                            <post-badge-list
+                                :badges="post.badges || []"
+                                :item-is-climbing="!!post.itemIsClimbing"
+                                size-class="lg:badge-lg"
+                                wrap-class="flex flex-wrap pb-4 gap-2"
+                                :stop-propagation="true"
+                            />
+                            <p class="text-lg text-base-content mt-4 line-clamp-4">
+                                {{ post.previewText }}
+                            </p>
+                            <div class="text-sm text-base-content/60 flex items-center gap-2 mt-2">
+                                <span>{{ post.formattedDate }}</span>
+                                <template v-if="post.readingTime">
+                                    <span>•</span>
+                                    <span class="inline-flex items-center gap-1 opacity-75">
+                                        <app-icon name="clock" />
+                                        {{ post.readingTime }}
+                                    </span>
+                                </template>
+                            </div>
+                        </div>
+                    </div>
+                </router-link>
+            </div>
+        `,
+    };
+
+    const AdjacentPostsNav = {
+        name: 'AdjacentPostsNav',
+        components: { AppIcon },
+        props: {
+            prevPost: { type: Object, default: null },
+            nextPost: { type: Object, default: null },
+            isClimbing: { type: Boolean, default: false },
+        },
+        setup(props) {
+            const cards = computed(() => {
+                const noun = props.isClimbing ? 'Log' : 'Post';
+                return [
+                    { key: 'prev', item: props.prevPost, label: `Older ${noun}`, isNext: false },
+                    { key: 'next', item: props.nextPost, label: `Newer ${noun}`, isNext: true },
+                ];
+            });
+            return { cards };
+        },
+        template: `
+            <nav v-if="prevPost || nextPost" aria-label="Adjacent Posts" class="w-full mt-10 pt-8 border-t border-base-content/10 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <template v-for="nav in cards" :key="nav.key">
+                    <router-link v-if="nav.item" :to="nav.item.link"
+                        class="card bg-base-100 hover:bg-base-200 border border-base-content/10 p-5 rounded-xl no-underline transition-all duration-200 group flex flex-col justify-between"
+                        :class="nav.isNext ? 'sm:text-right' : ''">
+                        <span class="text-xs font-semibold uppercase tracking-wider text-accent flex items-center gap-1.5 mb-2"
+                            :class="nav.isNext ? 'sm:justify-end' : ''">
+                            <app-icon v-if="!nav.isNext" name="back" />
+                            {{ nav.label }}
+                            <app-icon v-if="nav.isNext" name="next" />
+                        </span>
+                        <span class="text-base font-bold text-base-content group-hover:text-primary transition-colors duration-200 line-clamp-2">
+                            {{ nav.item.title }}
+                        </span>
+                        <span class="text-xs text-base-content/60 mt-3">{{ nav.item.formattedDate }}</span>
+                    </router-link>
+                    <div v-else-if="!nav.isNext" class="hidden sm:block"></div>
+                </template>
+            </nav>
+        `,
+    };
+
+    const ProseContent = {
+        name: 'ProseContent',
+        props: {
+            content: { type: String, default: '' },
+            secondaryContent: { type: String, default: '' },
+        },
+        setup(props) {
+            const router = useRouter();
+            const proseRef = ref(null);
+
+            function runEnhancements() {
+                nextTick(() => {
+                    if (proseRef.value) {
+                        enhanceCodeBlocks(proseRef.value);
+                    }
+                });
+            }
+
+            onMounted(runEnhancements);
+            watch(() => [props.content, props.secondaryContent], runEnhancements);
+
+            function handleProseClick(event) {
+                const anchor = event.target && event.target.closest ? event.target.closest('a') : null;
+                if (!anchor || !anchor.href) return;
+                if (anchor.target === '_blank' || anchor.hasAttribute('download')) return;
+
+                try {
+                    const url = new URL(anchor.href, window.location.origin);
+                    if (url.origin !== window.location.origin) return;
+                    if (
+                        url.pathname.startsWith('/api/') ||
+                        url.pathname.startsWith('/_/') ||
+                        url.pathname.startsWith('/clippy/') ||
+                        url.pathname.endsWith('.xml') ||
+                        url.pathname.endsWith('.txt')
+                    ) {
+                        return;
+                    }
+                    event.preventDefault();
+                    router.push(url.pathname + url.search + url.hash);
+                } catch (_) {}
+            }
+
+            return { proseRef, handleProseClick };
+        },
+        template: `
+            <div ref="proseRef" class="w-full self-start backdrop-blur-md px-4 sm:px-8 pt-6 pb-8 rounded-xl" @click="handleProseClick">
+                <div class="prose max-w-none text-base-content min-w-0 w-full font-normal leading-relaxed" v-html="content"></div>
+                <div v-if="secondaryContent" class="prose max-w-none text-base-content mt-6 min-w-0 w-full font-normal leading-relaxed" v-html="secondaryContent"></div>
+            </div>
+        `,
+    };
+
     window.BlogComponents = {
+        DEFAULT_SITE_NAME,
         trackPostClick,
         enhanceCodeBlocks,
         AppIcon,
         PostBadgeList,
         PostGridCard,
+        HeroPostCard,
+        AdjacentPostsNav,
+        ProseContent,
         HeroSection,
         SearchBar,
         PaginationNav,
@@ -686,6 +940,7 @@
         SiteSidebar,
         SiteFooter,
         NotFoundView,
+        RouteErrorView,
         StaticPageView,
     };
 })();

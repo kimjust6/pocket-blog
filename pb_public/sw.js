@@ -1,5 +1,5 @@
 // Justin Blog Service Worker - Static Asset & Image Caching Only (HTML/Theme is never cached)
-const CACHE_VERSION = 'v9';
+const CACHE_VERSION = 'v10';
 const STATIC_CACHE = `justin-static-${CACHE_VERSION}`;
 const IMAGES_CACHE = `justin-images-${CACHE_VERSION}`;
 
@@ -56,8 +56,13 @@ self.addEventListener('fetch', (event) => {
         return; // Pass through directly to network
     }
 
-    // Bypass analytics, auth and admin routes
-    if (url.pathname.startsWith('/_/') || url.pathname.startsWith('/api/admins') || url.pathname.includes('/auth-')) {
+    // Bypass analytics, auth, webhook, and JSON API routes (allow /api/files/ for images)
+    if (
+        url.pathname.startsWith('/_/') ||
+        url.pathname.startsWith('/clippy/') ||
+        (url.pathname.startsWith('/api/') && !url.pathname.startsWith('/api/files/')) ||
+        url.pathname.includes('/auth-')
+    ) {
         return;
     }
 
@@ -73,7 +78,7 @@ self.addEventListener('fetch', (event) => {
                             }
                             return networkResponse;
                         })
-                        .catch(() => cached);
+                        .catch(() => cached || new Response('Offline', { status: 503, statusText: 'Service Unavailable' }));
                     return cached || networkFetch;
                 });
             })

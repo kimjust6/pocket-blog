@@ -141,9 +141,75 @@ const POST_TYPE_CONFIG = {
     },
 };
 
-function getPostTypeConfig(isClimbing) {
-    return isClimbing ? POST_TYPE_CONFIG.climbing : POST_TYPE_CONFIG.blog;
+/**
+ * Normalize a post type flag or string to `'blog'` | `'climbing'`.
+ * @param {boolean|string} typeOrBool
+ * @returns {'blog'|'climbing'}
+ */
+function resolvePostType(typeOrBool) {
+    if (typeOrBool === true || typeOrBool === "climbing") return "climbing";
+    return "blog";
 }
+
+function getPostTypeConfig(typeOrBool) {
+    return POST_TYPE_CONFIG[resolvePostType(typeOrBool)];
+}
+
+const STATIC_PAGES = {
+    faq: {
+        path: "/faq",
+        name: "faq",
+        heading: "Frequently Asked Questions",
+        sections: [
+            {
+                title: "What is this site?",
+                body: "A personal blog and climbing journal by Justin Kim, covering software engineering lessons, PocketBase/PocketPages experiments, and outdoor/indoor climbing logs.",
+            },
+            {
+                title: "What stack powers it?",
+                body: "Built with PocketBase, PocketPages (EJS + server-side JS hooks), Tailwind CSS, DaisyUI, and progressive Vue 3 SPA navigation.",
+            },
+            {
+                title: "Can I subscribe via RSS?",
+                body: "Yes. Use /rss.xml for all posts, /blog/rss.xml for development posts, or /climbing/rss.xml for climbing logs.",
+            },
+        ],
+    },
+    privacy: {
+        path: "/privacy",
+        name: "privacy",
+        heading: "Privacy Policy",
+        sections: [
+            {
+                title: "Analytics & Telemetry",
+                body: "This site uses Google Analytics 4 with IP anonymization enabled (anonymize_ip) and Google Signals / ad personalization disabled. Search terms are sanitized before logging to exclude emails, URLs, or credentials.",
+            },
+            {
+                title: "Cookies & Local Storage",
+                body: 'A functional theme preference cookie and localStorage entry ("dark" or "nord") are stored to preserve your selected color theme across visits.',
+            },
+            {
+                title: "Third-Party Embeds",
+                body: "Embedded videos use youtube-nocookie.com in privacy-enhanced mode.",
+            },
+        ],
+    },
+    terms: {
+        path: "/terms",
+        name: "terms",
+        heading: "Terms of Service",
+        sections: [
+            {
+                title: "Content & Accuracy",
+                body: "All articles, code snippets, and climbing notes reflect personal experience and are provided as-is without warranty.",
+            },
+            {
+                title: "Acceptable Use",
+                body: "You may read, share, and reference public posts with attribution. Automated scraping that degrades site availability is not permitted.",
+            },
+        ],
+    },
+};
 
 module.exports = {
     POCKET_BLOGPOSTS,
@@ -188,5 +254,7 @@ module.exports = {
     SITE_NAVIGATION,
     SITE_SOCIALS,
     POST_TYPE_CONFIG,
+    STATIC_PAGES,
+    resolvePostType,
     getPostTypeConfig,
 };

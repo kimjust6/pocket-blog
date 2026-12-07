@@ -1,5 +1,6 @@
 <script server>
-  const { getSitemapData, escapeXml } = require(`${__hooks}/pages/utils/common.js`)
+  const { getSitemapData } = require(`${__hooks}/pages/utils/blog.js`)
+  const { escapeXml, safeToIsoString } = require(`${__hooks}/pages/utils/format.js`)
   const sitemapData = getSitemapData()
   const postsBlog = sitemapData.blogposts || []
   const siteBaseUrl = sitemapData.baseUrl
@@ -7,16 +8,8 @@
   response.header('Content-Type', 'application/xml; charset=utf-8')
   response.header('Cache-Control', 'public, max-age=3600, stale-while-revalidate=86400')
 
-  const safeIsoDate = (rawDate) => {
-    if (!rawDate) return new Date().toISOString().split('.')[0] + 'Z'
-    try {
-      const d = new Date(rawDate)
-      if (isNaN(d.getTime())) return new Date().toISOString().split('.')[0] + 'Z'
-      return d.toISOString().split('.')[0] + 'Z'
-    } catch (_) {
-      return new Date().toISOString().split('.')[0] + 'Z'
-    }
-  }
+  const safeIsoDate = (rawDate) =>
+    (safeToIsoString(rawDate) || new Date().toISOString()).replace(/\.\d{3}Z$/, 'Z')
 
   const latestUpdate = (postsBlog && postsBlog.length > 0)
     ? safeIsoDate(postsBlog[0].getString('updated') || postsBlog[0].getString('created'))
