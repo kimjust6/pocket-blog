@@ -5,6 +5,7 @@ const {
     getReadingStats,
     extractPostBadges,
     resolvePostImage,
+    resolvePostImageSrcset,
     normalizePostRecord,
 } = require("../pb_hooks/pages/utils/format.js");
 const { getPostTypeConfig } = require("../pb_hooks/pages/utils/constants.js");
@@ -13,6 +14,7 @@ const {
     serializePostCard,
     prepareBlogPostsViewData,
     prepareBlogSingleViewData,
+    buildLayoutContext,
 } = require("../pb_hooks/pages/utils/blog.js");
 const { applySinglePostMetadata } = require("../pb_hooks/pages/utils/seo.js");
 
@@ -34,6 +36,7 @@ describe("blog format & view-model helpers", () => {
         const stats = getReadingStats(blogRec, false);
         assert.equal(stats.wordCount, 500);
         assert.equal(stats.readingTime, "3 min read");
+        assert.deepEqual(getReadingStats(blogRec, false, words250), stats);
 
         const emptyClimb = makeRecord("c1", { content: "" }, "climbing_posts");
         assert.equal(getReadingStats(emptyClimb, true).readingTime, "1 min read");
@@ -65,6 +68,12 @@ describe("blog format & view-model helpers", () => {
 
         const climbNoCover = makeRecord("c1", {}, "climbing_posts");
         assert.equal(resolvePostImage(climbNoCover, true, "800x0"), "/background.webp");
+        assert.equal(resolvePostImageSrcset(climbNoCover), null);
+
+        const srcset = resolvePostImageSrcset(withCover);
+        assert.match(srcset, /350x0 350w/);
+        assert.match(srcset, /800x0 800w/);
+        assert.match(srcset, /1000x0 1000w/);
     });
 
     it("formats view models, strips rawRecord on serializePostCard, and splits homepage hero/grid", () => {
@@ -163,5 +172,20 @@ describe("blog format & view-model helpers", () => {
         assert.equal(view.title, "Injected Post");
         assert.equal(tracked.length, 1);
         assert.equal(tracked[0].name, "view_item");
+    });
+
+    it("assembles layout context with LCP preload and appConfig", () => {
+        const ctx = buildLayoutContext({
+            siteName: "The Justin Blog",
+            metadata: [],
+            initialRouteData: {
+                type: "post-detail",
+                post: { imageUrl: "/img.webp?thumb=1000x0", imageSrcset: "/img.webp?thumb=350x0 350w" },
+            },
+        });
+        assert.equal(ctx.lcpPreload.href, "/img.webp?thumb=1000x0");
+        assert.equal(ctx.lcpPreload.sizes, "(max-width: 1024px) 100vw, 896px");
+        assert.equal(ctx.appConfig.heroCards.length, 2);
+        assert.equal(ctx.appConfig.staticPages.length, 3);
     });
 });

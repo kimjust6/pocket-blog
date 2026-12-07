@@ -26,7 +26,7 @@
         }
     }
 
-    function preloadImage(url, timeoutMs) {
+    function preloadImage(url, timeoutMs, srcset, sizes) {
         if (!url || typeof Image === 'undefined') return Promise.resolve();
         return new Promise((resolve) => {
             let settled = false;
@@ -52,6 +52,10 @@
                     clearTimeout(timer);
                     done();
                 };
+                if (srcset && sizes) {
+                    img.sizes = sizes;
+                    img.srcset = srcset;
+                }
                 img.src = url;
                 if (img.complete) finishDecode();
             } catch (_) {
@@ -187,12 +191,15 @@
                 const fromId = from && from.params && from.params.id ? String(from.params.id) : null;
                 const d = entry.data || {};
                 const candidates = [d.heroPost, ...(d.gridPosts || []), ...(entry.extraPosts || [])].filter(Boolean);
-                const matchingCard = fromId ? candidates.find((c) => c.id === fromId) : null;
-                const imgUrl = matchingCard
-                    ? (matchingCard === d.heroPost ? matchingCard.heroImageUrl : matchingCard.gridImageUrl)
-                    : (d.heroPost?.heroImageUrl || d.gridPosts?.[0]?.gridImageUrl);
+                const targetCard = matchingCard || d.heroPost || d.gridPosts?.[0];
+                const isHeroCard = targetCard && targetCard === d.heroPost;
+                const imgUrl = targetCard ? (isHeroCard ? targetCard.heroImageUrl : targetCard.gridImageUrl) : null;
+                const imgSrcset = targetCard?.imageSrcset || null;
+                const imgSizes = imgSrcset
+                    ? (isHeroCard ? '(max-width: 1024px) 100vw, 50vw' : '(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 350px')
+                    : null;
                 if (imgUrl) {
-                    await preloadImage(imgUrl, 160);
+                    await preloadImage(imgUrl, 160, imgSrcset, imgSizes);
                 }
                 return null;
             }
@@ -223,7 +230,13 @@
                 };
 
                 if (entry.found && entry.data && entry.data.post && entry.data.post.imageUrl) {
-                    await preloadImage(entry.data.post.imageUrl, 200);
+                    const postSrcset = entry.data.post.imageSrcset || null;
+                    await preloadImage(
+                        entry.data.post.imageUrl,
+                        200,
+                        postSrcset,
+                        postSrcset ? '(max-width: 1024px) 100vw, 896px' : null
+                    );
                 }
                 return null;
             }

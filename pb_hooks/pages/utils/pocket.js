@@ -5,8 +5,11 @@ const {
     getPostTypeConfig,
 } = require('./constants')
 
+const ADMIN_SETTING_TTL_MS = 60 * 1000
+const adminSettingCache = new Map()
+
 /**
- * Read a setting value from PocketBase `admin_settings` by key.
+ * Read a setting value from PocketBase `admin_settings` by key (with 60s in-memory TTL cache).
  * @param {string} key
  * @returns {string|null}
  */
@@ -14,6 +17,12 @@ function getAdminSetting(key) {
     if (!key || typeof $app === 'undefined') {
         return null
     }
+    const now = Date.now()
+    const cached = adminSettingCache.get(key)
+    if (cached && now - cached.ts < ADMIN_SETTING_TTL_MS) {
+        return cached.value
+    }
+
     const record = new Record()
     try {
         $app.recordQuery(POCKET_COLLECTION_ADMIN_SETTINGS)
@@ -24,7 +33,9 @@ function getAdminSetting(key) {
         $app.logger().error('Error querying admin settings:', 'error', err)
         return null
     }
-    return record.get('value') ?? null
+    const val = record.get('value') ?? null
+    adminSettingCache.set(key, { value: val, ts: now })
+    return val
 }
 
 /**
@@ -244,6 +255,67 @@ const getBlogPosts = (page = 1, perPage = 6, query = '') =>
 const getAllBlogPosts = (sort = "-updated") => getAllPosts(POCKET_BLOGPOSTS, sort)
 
 /**
+ * Fetch only the most recently updated non-deleted blog post date (LIMIT 1) for sitemap-index.
+ * @returns {string|null}
+ */
+function getLatestBlogUpdateDate() {
+    try {
+        const rows = $app.findRecordsByFilter(
+            POCKET_BLOGPOSTS,
+            "isDeleted = false",
+            "-updated,-created",
+            1,
+            0
+        )
+        if (rows && rows.length > 0) {
+            return rows[0].getString("updated") || rows[0].getString("created") || null
+        }
+    } catch (_) {}
+    return null
+}
+
+/**
+ * Fetch lightweight post projections for sitemap.xml (omitting large HTML content fields).
+ * @param {boolean} isClimbing
+ * @returns {Array<Object>}
+ */
+function getSitemapPosts(isClimbing = false) {
+    const cfg = getPostTypeConfig(isClimbing)
+    const col = $app.findCollectionByNameOrId(cfg.collection)
+    const collectionId = col?.id || cfg.tableName
+    const modelShape = {
+        id: '',
+        title: '',
+        coverImage: '',
+        coverImageAlt: '',
+        updated: '',
+        created: '',
+    }
+    if (isClimbing) modelShape.date = ''
+
+    const rows = arrayOf(new DynamicModel(modelShape))
+    const selectCols = isClimbing
+        ? ['id', 'title', 'coverImage', 'coverImageAlt', 'date', 'updated', 'created']
+        : ['id', 'title', 'coverImage', 'coverImageAlt', 'updated', 'created']
+    const orderExpr = isClimbing ? 'date DESC, created DESC' : 'updated DESC, created DESC'
+
+    $app.db()
+        .select(...selectCols)
+        .from(cfg.tableName)
+        .where($dbx.exp('isDeleted = 0'))
+        .orderBy(orderExpr)
+        .all(rows)
+
+    return (rows || []).map((r) => ({
+        id: r.id,
+        collectionId,
+        getString(key) {
+            return r[key] != null ? String(r[key]) : ''
+        },
+    }))
+}
+
+/**
  * Helper to determine if a record object is from climbing_posts
  * @param {Record} record
  * @returns {boolean}
@@ -262,6 +334,10 @@ function isClimbingRecord(record) {
  * @param {string} query
  * @returns {object} Object with items array and pagination metadata
  */
+function calcHomepageTotalPages(totalItems, perPage) {
+    return totalItems <= 7 ? 1 : 1 + Math.ceil((totalItems - 7) / perPage)
+}
+
 function getCombinedHomepagePosts(page = 1, perPage = 6, query = '') {
     const safePage = Math.max(1, parseInt(page, 10) || 1)
     const safePerPage = Math.max(1, parseInt(perPage, 10) || 6)
@@ -298,7 +374,7 @@ function getCombinedHomepagePosts(page = 1, perPage = 6, query = '') {
         }
 
         const items = pageRows.map((r) => recordMap.get(`${r.col}:${r.id}`)).filter(Boolean)
-        const totalPages = totalItems <= 7 ? 1 : 1 + Math.ceil((totalItems - 7) / safePerPage)
+        const totalPages = calcHomepageTotalPages(totalItems, safePerPage)
         return { items, totalItems, totalPages, page: safePage }
     }
 
@@ -320,7 +396,7 @@ function getCombinedHomepagePosts(page = 1, perPage = 6, query = '') {
 
     const totalItems = (devPostsResult?.totalItems || 0) + (climbingPostsResult?.totalItems || 0)
     const items = allItems.slice(offset, offset + limit)
-    const totalPages = totalItems <= 7 ? 1 : (1 + Math.ceil((totalItems - 7) / safePerPage))
+    const totalPages = calcHomepageTotalPages(totalItems, safePerPage)
 
     return {
         items,
@@ -377,36 +453,26 @@ function getAdjacentPosts(currentRecord, isClimbing = false) {
     const currentCreated = currentRecord.getString('created');
     const currentId = currentRecord.id;
 
-    let prev = null;
-    let next = null;
+    const fetchNeighbor = (op, dir) => {
+        try {
+            const rows = $app.findRecordsByFilter(
+                collection,
+                `isDeleted = false && id != {:id} && (${sortField} ${op} {:date} || (${sortField} = {:date} && created ${op} {:created}))`,
+                `${dir}${sortField},${dir}created`,
+                1,
+                0,
+                { id: currentId, date: dateVal, created: currentCreated }
+            );
+            return rows && rows.length > 0 ? rows[0] : null;
+        } catch (_) {
+            return null;
+        }
+    };
 
-    try {
-        // Older post (prev)
-        const older = $app.findRecordsByFilter(
-            collection,
-            `isDeleted = false && id != {:id} && (${sortField} < {:date} || (${sortField} = {:date} && created < {:created}))`,
-            `-${sortField},-created`,
-            1,
-            0,
-            { id: currentId, date: dateVal, created: currentCreated }
-        );
-        if (older && older.length > 0) prev = older[0];
-    } catch (_) {}
-
-    try {
-        // Newer post (next)
-        const newer = $app.findRecordsByFilter(
-            collection,
-            `isDeleted = false && id != {:id} && (${sortField} > {:date} || (${sortField} = {:date} && created > {:created}))`,
-            `+${sortField},+created`,
-            1,
-            0,
-            { id: currentId, date: dateVal, created: currentCreated }
-        );
-        if (newer && newer.length > 0) next = newer[0];
-    } catch (_) {}
-
-    return { prev, next };
+    return {
+        prev: fetchNeighbor('<', '-'),
+        next: fetchNeighbor('>', '+'),
+    };
 }
 
 module.exports = {
@@ -415,6 +481,8 @@ module.exports = {
     getBlogPostsByTitlePrefix,
     getBlogPosts,
     getAllBlogPosts,
+    getLatestBlogUpdateDate,
+    getSitemapPosts,
     POCKET_BLOGPOSTS,
     getClimbingLogs,
     getClimbingLogsByTitlePrefix,

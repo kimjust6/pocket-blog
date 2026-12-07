@@ -167,10 +167,19 @@ function extractPreviewText(html) {
  * @param {boolean} isClimbing
  * @returns {{ wordCount: number, readMinutes: number, readingTime: string }}
  */
-function getReadingStats(record, isClimbing) {
+function getReadingStats(record, isClimbing, precomputedLeadText = null) {
     const { contentFields } = getPostTypeConfig(isClimbing);
-    const rawContent = contentFields.map((field) => record.getString(field) || "").join(" ");
-    const cleanFull = extractPreviewText(rawContent);
+    let cleanFull = "";
+    if (precomputedLeadText !== null) {
+        const extraFields = contentFields.slice(1);
+        const extraClean = extraFields.length
+            ? extractPreviewText(extraFields.map((field) => record.getString(field) || "").join(" "))
+            : "";
+        cleanFull = extraClean ? `${precomputedLeadText} ${extraClean}` : precomputedLeadText;
+    } else {
+        const rawContent = contentFields.map((field) => record.getString(field) || "").join(" ");
+        cleanFull = extractPreviewText(rawContent);
+    }
     const wordCount = cleanFull ? cleanFull.trim().split(/\s+/).filter(Boolean).length : 0;
     const readMinutes = Math.max(1, Math.ceil(wordCount / 200));
     return {
@@ -282,6 +291,32 @@ function toNoCookie(s) {
 }
 
 /**
+ * Extract raw tag/attribute strings from a blog post or climbing log record.
+ * @param {Object} record
+ * @param {boolean} itemIsClimbing
+ * @param {boolean} [includeLocation=false]
+ * @returns {string[]}
+ */
+function extractPostTags(record, itemIsClimbing, includeLocation = false) {
+    if (!record) return [];
+    if (itemIsClimbing) {
+        const fields = includeLocation
+            ? ["climbType", "grade", "style", "location"]
+            : ["climbType", "grade", "style"];
+        return fields
+            .map((f) => record.getString(f))
+            .map((v) => (v ? v.trim() : ""))
+            .filter(Boolean);
+    }
+    const blogTags = record.getString("tags");
+    if (!blogTags) return [];
+    return blogTags
+        .split(";")
+        .map((t) => t.trim())
+        .filter(Boolean);
+}
+
+/**
  * Extract structured tag/attribute badges from a blog post or climbing log record.
  * @param {Object} record
  * @param {boolean} itemIsClimbing
@@ -289,30 +324,13 @@ function toNoCookie(s) {
  * @returns {Array<{text: string, query: string, isLocation?: boolean}>}
  */
 function extractPostBadges(record, itemIsClimbing, includeLocation = false) {
-    const badges = [];
-    if (itemIsClimbing) {
-        ["climbType", "grade", "style"].forEach((field) => {
-            const val = record.getString(field);
-            if (val && val.trim()) {
-                badges.push({ text: val, query: val.trim() });
-            }
-        });
-        if (includeLocation) {
-            const location = record.getString("location");
-            if (location && location.trim()) {
-                badges.push({ text: location, query: location.trim(), isLocation: true });
-            }
+    const location = itemIsClimbing && includeLocation ? record.getString("location")?.trim() : "";
+    return extractPostTags(record, itemIsClimbing, includeLocation).map((tag) => {
+        if (location && tag === location) {
+            return { text: tag, query: tag, isLocation: true };
         }
-    } else {
-        const blogTags = record.getString("tags");
-        if (blogTags && blogTags.length > 0) {
-            blogTags.split(";").forEach((tag) => {
-                const t = tag.trim();
-                if (t) badges.push({ text: t, query: t });
-            });
-        }
-    }
-    return badges;
+        return { text: tag, query: tag };
+    });
 }
 
 /**
@@ -328,6 +346,17 @@ function resolvePostImage(record, itemIsClimbing, thumbSpec) {
         return `${rawImg}?thumb=${thumbSpec}`;
     }
     return itemIsClimbing ? "/background.webp" : record.getString("coverImageAlt") || null;
+}
+
+/**
+ * Build a responsive `srcset` string from PocketBase's registered thumbnail widths.
+ * @param {Object} record
+ * @returns {string|null}
+ */
+function resolvePostImageSrcset(record) {
+    const rawImg = getImageUrl(record);
+    if (!rawImg) return null;
+    return `${rawImg}?thumb=350x0 350w, ${rawImg}?thumb=800x0 800w, ${rawImg}?thumb=1000x0 1000w`;
 }
 
 /**
@@ -380,7 +409,9 @@ module.exports = {
     extractPreviewText,
     getReadingStats,
     toNoCookie,
+    extractPostTags,
     extractPostBadges,
     resolvePostImage,
+    resolvePostImageSrcset,
     normalizePostRecord,
 };

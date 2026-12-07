@@ -13,6 +13,7 @@ const {
     extractPreviewText,
     getReadingStats,
     safeToIsoString,
+    extractPostTags,
 } = require("./format.js");
 
 const STATIC_PAGE_METADATA = {
@@ -62,6 +63,16 @@ function setOrUpdateMeta(metadata, name, content) {
 }
 
 /**
+ * Set or update multiple metadata entries with the same content value.
+ * @param {Array<Object>} metadata
+ * @param {string[]} names
+ * @param {*} content
+ */
+function setMetaFields(metadata, names, content) {
+    (names || []).forEach((name) => setOrUpdateMeta(metadata, name, content));
+}
+
+/**
  * Apply shared list-section Open Graph / Twitter / document metadata.
  * @param {Array<Object>} metadata
  * @param {{ title: string, ogTitle: string, description: string, url: string, siteName: string }} opts
@@ -69,16 +80,10 @@ function setOrUpdateMeta(metadata, name, content) {
 function applySectionMeta(metadata, { title, ogTitle, description, url, siteName }) {
     const ogImg = `${getBaseUrl()}/og-image.png`;
     setOrUpdateMeta(metadata, "title", title);
-    setOrUpdateMeta(metadata, "og:title", ogTitle);
-    setOrUpdateMeta(metadata, "twitter:title", ogTitle);
-    setOrUpdateMeta(metadata, "description", description);
-    setOrUpdateMeta(metadata, "og:description", description);
-    setOrUpdateMeta(metadata, "twitter:description", description);
-    setOrUpdateMeta(metadata, "url", url);
-    setOrUpdateMeta(metadata, "og:url", url);
-    setOrUpdateMeta(metadata, "twitter:url", url);
-    setOrUpdateMeta(metadata, "og:image", ogImg);
-    setOrUpdateMeta(metadata, "twitter:image", ogImg);
+    setMetaFields(metadata, ["og:title", "twitter:title"], ogTitle);
+    setMetaFields(metadata, ["description", "og:description", "twitter:description"], description);
+    setMetaFields(metadata, ["url", "og:url", "twitter:url"], url);
+    setMetaFields(metadata, ["og:image", "twitter:image"], ogImg);
     setOrUpdateMeta(metadata, "og:site_name", siteName);
     setOrUpdateMeta(metadata, "og:type", "website");
 }
@@ -91,10 +96,7 @@ function applySectionMeta(metadata, { title, ogTitle, description, url, siteName
 function applyStaticPageMetadata(metadata, pageType) {
     if (!metadata || !Array.isArray(metadata)) return;
     if (pageType === "notfound") {
-        const title = `404 - Page Not Found | ${SITE_NAME}`;
-        setOrUpdateMeta(metadata, "title", title);
-        setOrUpdateMeta(metadata, "og:title", title);
-        setOrUpdateMeta(metadata, "twitter:title", title);
+        setMetaFields(metadata, ["title", "og:title", "twitter:title"], `404 - Page Not Found | ${SITE_NAME}`);
         setOrUpdateMeta(metadata, "robots", "noindex, nofollow");
         return;
     }
@@ -119,8 +121,7 @@ function applySinglePostMetadata(singleBlog, isClimbing, metadata) {
 
     const pageTitle = isClimbing ? `${postTitle} | Climbing Blog` : `${postTitle} | ${SITE_NAME}`;
     setOrUpdateMeta(metadata, "title", pageTitle);
-    setOrUpdateMeta(metadata, "og:title", postTitle);
-    setOrUpdateMeta(metadata, "twitter:title", postTitle);
+    setMetaFields(metadata, ["og:title", "twitter:title"], postTitle);
 
     const { wordCount, readMinutes } = getReadingStats(singleBlog, isClimbing);
     if (wordCount > 0) {
@@ -141,13 +142,8 @@ function applySinglePostMetadata(singleBlog, isClimbing, metadata) {
             : `Blog post by ${AUTHOR_NAME}.`;
     }
 
-    setOrUpdateMeta(metadata, "description", metaDescription);
-    setOrUpdateMeta(metadata, "og:description", metaDescription);
-    setOrUpdateMeta(metadata, "twitter:description", metaDescription);
-
-    setOrUpdateMeta(metadata, "url", canonicalUrl);
-    setOrUpdateMeta(metadata, "og:url", canonicalUrl);
-    setOrUpdateMeta(metadata, "twitter:url", canonicalUrl);
+    setMetaFields(metadata, ["description", "og:description", "twitter:description"], metaDescription);
+    setMetaFields(metadata, ["url", "og:url", "twitter:url"], canonicalUrl);
 
     setOrUpdateMeta(metadata, "og:type", "article");
     setOrUpdateMeta(metadata, "og:site_name", isClimbing ? "The Climbing Blog" : SITE_NAME);
@@ -198,20 +194,7 @@ function applySinglePostMetadata(singleBlog, isClimbing, metadata) {
         }
     }
 
-    let tagsList = [];
-    if (isClimbing) {
-        tagsList = ["climbType", "grade", "style", "location"]
-            .map((f) => singleBlog.getString(f))
-            .filter(Boolean);
-    } else {
-        const blogTags = singleBlog.getString("tags");
-        if (blogTags && blogTags.length > 0) {
-            tagsList = blogTags
-                .split(";")
-                .map((t) => t.trim())
-                .filter(Boolean);
-        }
-    }
+    const tagsList = extractPostTags(singleBlog, isClimbing, true);
 
     tagsList.forEach((tag) => {
         metadata.push({ name: "article:tag", content: tag });
@@ -256,29 +239,17 @@ function buildJsonLdGraph(data) {
         "/terms": "Terms of Service",
     };
 
-    if (currentPath.startsWith("/blog/posts") || currentPath.startsWith("/blog")) {
+    const sectionRoutes = [
+        { prefix: "/blog", name: "Development", url: `${baseUrl}/blog/posts` },
+        { prefix: "/climbing", name: "Climbing", url: `${baseUrl}/climbing` },
+    ];
+    const matchedSection = sectionRoutes.find((s) => currentPath.startsWith(s.prefix));
+    if (matchedSection) {
         breadcrumbItems.push({
             "@type": "ListItem",
             position: 2,
-            name: "Development",
-            item: `${baseUrl}/blog/posts`,
-        });
-        if (isArticle) {
-            breadcrumbItems.push({
-                "@type": "ListItem",
-                position: 3,
-                name: metaGet("og:title") || pageTitle,
-                item: pageCanonical,
-            });
-        } else {
-            isCollection = true;
-        }
-    } else if (currentPath.startsWith("/climbing")) {
-        breadcrumbItems.push({
-            "@type": "ListItem",
-            position: 2,
-            name: "Climbing",
-            item: `${baseUrl}/climbing`,
+            name: matchedSection.name,
+            item: matchedSection.url,
         });
         if (isArticle) {
             breadcrumbItems.push({
@@ -404,6 +375,7 @@ function buildJsonLdGraph(data) {
 
 module.exports = {
     setOrUpdateMeta,
+    setMetaFields,
     applySectionMeta,
     applyStaticPageMetadata,
     applySinglePostMetadata,

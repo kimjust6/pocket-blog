@@ -3,6 +3,9 @@ const {
     SITE_DESCRIPTION,
     AUTHOR_NAME,
     AUTHOR_SHORT_NAME,
+    HERO_CARDS,
+    POST_TYPE_CONFIG,
+    STATIC_PAGES,
     getPostTypeConfig,
 } = require("./constants.js");
 const {
@@ -14,6 +17,8 @@ const {
     getClimbingLogs,
     getCombinedHomepagePosts,
     getAllBlogPosts,
+    getLatestBlogUpdateDate,
+    getSitemapPosts,
     getAllClimbingLogs,
     isClimbingRecord,
     getAdjacentPosts,
@@ -35,11 +40,12 @@ const {
     toNoCookie,
     extractPostBadges,
     resolvePostImage,
+    resolvePostImageSrcset,
     normalizePostRecord,
 } = format;
 
 const { sanitizeSearchTerm, trackGAEvent } = analytics;
-const { setOrUpdateMeta, applySectionMeta, applyStaticPageMetadata, applySinglePostMetadata } = seo;
+const { setOrUpdateMeta, setMetaFields, applySectionMeta, applyStaticPageMetadata, applySinglePostMetadata, buildJsonLdGraph } = seo;
 
 /**
  * Format a post record into a view-model object for cards (hero & grid).
@@ -53,10 +59,11 @@ function formatPostViewModel(post, isHomepage = false, isClimbing = false) {
     const itemIsClimbing = isClimbing || isClimbingRecord(post);
     const normalized = normalizePostRecord(post, itemIsClimbing);
     const previewText = extractPreviewText(normalized.leadContent);
-    const { wordCount, readingTime } = getReadingStats(post, itemIsClimbing);
+    const { wordCount, readingTime } = getReadingStats(post, itemIsClimbing, previewText);
 
     const heroImageUrl = resolvePostImage(post, itemIsClimbing, "800x0");
     const gridImageUrl = resolvePostImage(post, itemIsClimbing, "350x0");
+    const imageSrcset = resolvePostImageSrcset(post);
     const link = getPostUrl(normalized.id, normalized.title, itemIsClimbing);
     const formattedDate = formatDateTime(new Date(normalized.dateRaw));
     const badges = extractPostBadges(post, itemIsClimbing, false);
@@ -69,6 +76,7 @@ function formatPostViewModel(post, isHomepage = false, isClimbing = false) {
         previewText,
         heroImageUrl,
         gridImageUrl,
+        imageSrcset,
         formattedDate,
         readingTime,
         wordCount,
@@ -122,9 +130,7 @@ function prepareBlogPostsViewData(blogposts, isHomepage, isClimbing, params = {}
 
             if (hasSearchQuery) {
                 const searchTitle = `Search: "${query}" | ${cfg.searchSiteName}`;
-                setOrUpdateMeta(data.metadata, "title", searchTitle);
-                setOrUpdateMeta(data.metadata, "og:title", searchTitle);
-                setOrUpdateMeta(data.metadata, "twitter:title", searchTitle);
+                setMetaFields(data.metadata, ["title", "og:title", "twitter:title"], searchTitle);
                 setOrUpdateMeta(data.metadata, "robots", "noindex, follow");
             }
         } catch (err) {
@@ -206,6 +212,7 @@ function prepareBlogSingleViewData(singleBlog, isClimbing, params = {}, data = {
 
     const cfg = getPostTypeConfig(isClimbing);
     const imageUrl = resolvePostImage(singleBlog, isClimbing, "1000x0");
+    const imageSrcset = resolvePostImageSrcset(singleBlog);
     const badges = extractPostBadges(singleBlog, isClimbing, true);
 
     const formattedDate = formatDateTime(new Date(normalized.dateRaw));
@@ -237,6 +244,7 @@ function prepareBlogSingleViewData(singleBlog, isClimbing, params = {}, data = {
         rawBlog: singleBlog,
         title: normalized.title,
         imageUrl,
+        imageSrcset,
         coverImageAlt,
         badges,
         isClimbing,
@@ -269,6 +277,7 @@ function serializePostCard(vm) {
         previewText: vm.previewText,
         heroImageUrl: vm.heroImageUrl,
         gridImageUrl: vm.gridImageUrl,
+        imageSrcset: vm.imageSrcset || null,
         formattedDate: vm.formattedDate,
         readingTime: vm.readingTime || null,
         wordCount: vm.wordCount || 0,
@@ -339,6 +348,7 @@ function serializeSinglePostPayload(view, isClimbing) {
             id: view.id,
             title: view.title,
             imageUrl: view.imageUrl,
+            imageSrcset: view.imageSrcset || null,
             coverImageAlt: view.coverImageAlt || null,
             badges: view.badges || [],
             isClimbing: !!view.isClimbing,
@@ -426,12 +436,12 @@ function getSitemapData() {
     let blogposts = [];
     let climbingposts = [];
     try {
-        blogposts = getAllBlogPosts("-updated") || [];
+        blogposts = getSitemapPosts(false) || [];
     } catch (err) {
         console.error("Error fetching blog posts for sitemap:", err);
     }
     try {
-        climbingposts = getAllClimbingLogs("-date") || [];
+        climbingposts = getSitemapPosts(true) || [];
     } catch (err) {
         console.error("Error fetching climbing logs for sitemap:", err);
     }
@@ -440,6 +450,82 @@ function getSitemapData() {
         climbingposts,
         baseUrl: getBaseUrl(),
         slugifyTitle,
+    };
+}
+
+/**
+ * Lightweight data loader for sitemap-index.xml (LIMIT 1 instead of loading all posts).
+ */
+function getSitemapIndexData() {
+    return {
+        latestUpdateRaw: getLatestBlogUpdateDate(),
+        baseUrl: getBaseUrl(),
+    };
+}
+
+/**
+ * Resolve LCP image preload metadata from an initial route payload.
+ * @param {Object|null} initRoute
+ * @returns {{ href: string, srcset: string|null, sizes: string|null }|null}
+ */
+function getLcpPreload(initRoute) {
+    if (!initRoute) return null;
+    if (initRoute.type === "post-detail" && initRoute.post?.imageUrl) {
+        const srcset = initRoute.post.imageSrcset || null;
+        return {
+            href: initRoute.post.imageUrl,
+            srcset,
+            sizes: srcset ? "(max-width: 1024px) 100vw, 896px" : null,
+        };
+    }
+    if (initRoute.type === "posts-list") {
+        if (initRoute.heroPost?.heroImageUrl) {
+            const srcset = initRoute.heroPost.imageSrcset || null;
+            return {
+                href: initRoute.heroPost.heroImageUrl,
+                srcset,
+                sizes: srcset ? "(max-width: 1024px) 100vw, 50vw" : null,
+            };
+        }
+        if (!initRoute.isHomepage && initRoute.gridPosts?.[0]?.gridImageUrl) {
+            const srcset = initRoute.gridPosts[0].imageSrcset || null;
+            return {
+                href: initRoute.gridPosts[0].gridImageUrl,
+                srcset,
+                sizes: srcset ? "(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 350px" : null,
+            };
+        }
+    }
+    return null;
+}
+
+/**
+ * Assemble structured data, LCP preload, and serialized appConfig for `+layout.ejs`.
+ * @param {Object} [data]
+ * @returns {{ jsonLd: Object|null, lcpPreload: Object|null, appConfig: Object }}
+ */
+function buildLayoutContext(data = {}) {
+    const pickSectionMeta = (cfg) => ({
+        heading: cfg.heading,
+        subheading: cfg.subheading,
+        searchPlaceholder: cfg.searchPlaceholder,
+        searchLabel: cfg.searchLabel,
+    });
+    return {
+        jsonLd: buildJsonLdGraph(data),
+        lcpPreload: getLcpPreload(data?.initialRouteData),
+        appConfig: {
+            siteName: data.siteName,
+            currentYear: new Date().getFullYear(),
+            navigation: data.navigation || [],
+            socials: data.socials || [],
+            heroCards: HERO_CARDS,
+            sections: {
+                blog: pickSectionMeta(POST_TYPE_CONFIG.blog),
+                climbing: pickSectionMeta(POST_TYPE_CONFIG.climbing),
+            },
+            staticPages: Object.values(STATIC_PAGES),
+        },
     };
 }
 
@@ -453,6 +539,9 @@ module.exports = Object.assign(
         prepareBlogSingleViewData,
         handleSinglePostRoute,
         getSitemapData,
+        getSitemapIndexData,
+        getLcpPreload,
+        buildLayoutContext,
         formatPostViewModel,
         serializePostCard,
         serializeSinglePostPayload,

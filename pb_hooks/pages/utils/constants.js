@@ -116,6 +116,10 @@ const POST_TYPE_CONFIG = {
         sectionLabel: "Software Development",
         backLabel: "More Dev Posts",
         dateLabel: "Posted",
+        heading: "The Dev Blog",
+        subheading: "Explore recent insights, retrospectives, and stories.",
+        searchPlaceholder: "Search blogs...",
+        searchLabel: "Search blog posts",
         listTitle: `The Dev Blog | ${AUTHOR_NAME}`,
         ogTitle: "The Development Blog",
         listDescription: SITE_DESCRIPTION,
@@ -133,6 +137,10 @@ const POST_TYPE_CONFIG = {
         sectionLabel: "Climbing",
         backLabel: "More Climbing",
         dateLabel: "Logged",
+        heading: "The Climbing Blog",
+        subheading: "A personal record of my falls, projects, and sends (on rock and in the gym).",
+        searchPlaceholder: "Search climbs or locations...",
+        searchLabel: "Search climbing logs",
         listTitle: `The Climbing Blog | ${AUTHOR_NAME}`,
         ogTitle: "The Climbing Blog",
         listDescription: "A personal record of my falls, projects, and sends (on rock and in the gym).",
@@ -154,6 +162,23 @@ function resolvePostType(typeOrBool) {
 function getPostTypeConfig(typeOrBool) {
     return POST_TYPE_CONFIG[resolvePostType(typeOrBool)];
 }
+
+const HERO_CARDS = [
+    {
+        href: "/blog/posts",
+        cardClass: "mockup-code text-primary",
+        prefixText: "$",
+        iconName: null,
+        description: "read about the lessons I have learned (from the mistakes I have made).",
+    },
+    {
+        href: "/climbing",
+        cardClass: "card text-secondary",
+        prefixText: null,
+        iconName: "mountain",
+        description: "read about my climbing progression, projects, and (hopefully) sends",
+    },
+];
 
 const STATIC_PAGES = {
     faq: {
@@ -254,6 +279,7 @@ module.exports = {
     SITE_NAVIGATION,
     SITE_SOCIALS,
     POST_TYPE_CONFIG,
+    HERO_CARDS,
     STATIC_PAGES,
     resolvePostType,
     getPostTypeConfig,

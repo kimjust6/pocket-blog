@@ -279,7 +279,10 @@
                 <div class="card glass-card shadow-xl blog-card-transition overflow-hidden rounded-xl"
                     :style="'--blog-card-id: blog-card-' + blog.id">
                     <figure v-if="blog.gridImageUrl" class="h-auto md:h-48 overflow-hidden m-0 rounded-t-lg relative">
-                        <img :src="blog.gridImageUrl" :alt="blog.title"
+                        <img :src="blog.gridImageUrl"
+                            :srcset="blog.imageSrcset || null"
+                            :sizes="blog.imageSrcset ? '(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 350px' : null"
+                            :alt="blog.title"
                             class="w-full h-auto md:h-48 object-cover blog-image-transition rounded-t-lg"
                             :style="'--blog-image-id: blog-image-' + blog.id"
                             width="350" height="192" decoding="async"
@@ -321,16 +324,16 @@
         `,
     };
 
-    const HERO_CARDS = [
+    const DEFAULT_HERO_CARDS = [
         {
-            to: '/blog/posts',
+            href: '/blog/posts',
             cardClass: 'mockup-code text-primary',
             prefixText: '$',
             iconName: null,
             description: 'read about the lessons I have learned (from the mistakes I have made).',
         },
         {
-            to: '/climbing',
+            href: '/climbing',
             cardClass: 'card text-secondary',
             prefixText: null,
             iconName: 'mountain',
@@ -346,7 +349,13 @@
             socials: { type: Array, default: () => [] },
         },
         setup() {
-            return { heroCards: HERO_CARDS };
+            const appConfig = inject('appConfig', {});
+            const heroCards = computed(() =>
+                Array.isArray(appConfig.heroCards) && appConfig.heroCards.length > 0
+                    ? appConfig.heroCards
+                    : DEFAULT_HERO_CARDS
+            );
+            return { heroCards };
         },
         template: `
             <div class="hero bg-base-100 not-prose bg-cover bg-center -mt-16">
@@ -374,9 +383,9 @@
                             </ul>
                         </nav>
                         <div class="flex flex-col lg:flex-row items-stretch justify-center w-full gap-2 lg:gap-0">
-                            <template v-for="(card, idx) in heroCards" :key="card.to">
+                            <template v-for="(card, idx) in heroCards" :key="card.href">
                                 <div v-if="idx > 0" class="divider lg:divider-horizontal my-0 lg:mx-4"></div>
-                                <router-link :to="card.to" class="no-underline flex-1 flex flex-col w-full max-w-xl mx-auto group">
+                                <router-link :to="card.href" class="no-underline flex-1 flex flex-col w-full max-w-xl mx-auto group">
                                     <div :class="card.cardClass"
                                         class="text-left glass-card px-4 sm:px-12 py-8 flex-1 flex flex-col justify-center blog-card-transition">
                                         <div class="flex py-4 text-base transition-all text-base-content font-mono items-start">
@@ -792,7 +801,10 @@
                             class="absolute py-1 px-2 sm:py-2 sm:px-4 bg-accent/90 backdrop-blur-md border border-accent-content/20 shadow-lg text-accent-content text-xs md:text-sm lg:text-base font-semibold uppercase tracking-wide z-10 rounded-full"
                             style="position-anchor: --blog-image; bottom:calc(anchor(bottom) + 0.75rem); left:calc(anchor(left) + 0.75rem); view-transition-name: latest-post-badge">Latest Post</span>
                         <figure v-if="post.heroImageUrl" class="lg:w-1/2 h-auto m-0 rounded-t-lg lg:rounded-t-none lg:rounded-l-lg">
-                            <img :src="post.heroImageUrl" :alt="post.title"
+                            <img :src="post.heroImageUrl"
+                                :srcset="post.imageSrcset || null"
+                                :sizes="post.imageSrcset ? '(max-width: 1024px) 100vw, 50vw' : null"
+                                :alt="post.title"
                                 class="w-full h-full object-cover blog-image-transition rounded-t-lg lg:rounded-t-none lg:rounded-l-lg"
                                 :style="'--blog-image-id: blog-image-' + post.id + '; anchor-name: --blog-image'"
                                 width="610" height="407" fetchpriority="high" decoding="async" />
@@ -848,10 +860,10 @@
             return { cards };
         },
         template: `
-            <nav v-if="prevPost || nextPost" aria-label="Adjacent Posts" class="w-full mt-10 pt-8 border-t border-base-content/10 grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <nav v-if="prevPost || nextPost" aria-label="Adjacent Posts" class="w-full mt-10 pt-8 border-t border-base-content/10 flex flex-col sm:flex-row justify-between items-stretch gap-4">
                 <template v-for="nav in cards" :key="nav.key">
                     <router-link v-if="nav.item" :to="nav.item.link"
-                        class="card bg-base-100 hover:bg-base-200 border border-base-content/10 p-5 rounded-xl no-underline transition-all duration-200 group flex flex-col justify-between"
+                        class="w-full sm:w-80 card bg-base-100 hover:bg-base-200 border border-base-content/10 p-5 rounded-xl no-underline transition-all duration-200 group flex flex-col justify-between"
                         :class="nav.isNext ? 'sm:text-right' : ''">
                         <span class="text-xs font-semibold uppercase tracking-wider text-accent flex items-center gap-1.5 mb-2"
                             :class="nav.isNext ? 'sm:justify-end' : ''">

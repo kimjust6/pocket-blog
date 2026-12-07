@@ -62,36 +62,32 @@
 
         <!-- Styles & Preconnects -->
         <link href="<%=asset('/app.css')%>" rel="stylesheet" />
+        <%
+            const { buildLayoutContext } = require(`${__hooks}/pages/utils/blog.js`);
+            const { jsonLd, lcpPreload, appConfig } = buildLayoutContext(data);
+        %>
+        <% if (lcpPreload) { %>
+        <link rel="preload" as="image" href="<%= lcpPreload.href %>"<% if (lcpPreload.srcset) { %> imagesrcset="<%= lcpPreload.srcset %>" imagesizes="<%= lcpPreload.sizes %>"<% } %> fetchpriority="high" />
+        <% } %>
         <link rel="preconnect" href="https://www.googletagmanager.com" crossorigin />
         <link rel="dns-prefetch" href="https://www.googletagmanager.com" />
 
         <!-- Structured Data (JSON-LD) -->
-        <%
-            const { buildJsonLdGraph } = require(`${__hooks}/pages/utils/seo.js`);
-            const { STATIC_PAGES } = require(`${__hooks}/pages/utils/constants.js`);
-            const jsonLd = buildJsonLdGraph(data);
-        %>
         <% if (jsonLd) { %>
         <script type="application/ld+json">
 <%- JSON.stringify(jsonLd, null, 2).replace(/</g, '\\u003c') %>
         </script>
         <% } %>
-        <script id="app-config-data" type="application/json"><%- JSON.stringify({
-            siteName: data.siteName,
-            currentYear: new Date().getFullYear(),
-            navigation: data.navigation || [],
-            socials: data.socials || [],
-            staticPages: Object.values(STATIC_PAGES)
-        }).replace(/</g, '\\u003c') %></script>
+        <script id="app-config-data" type="application/json"><%- JSON.stringify(appConfig).replace(/</g, '\\u003c') %></script>
         <% if (typeof data !== 'undefined' && data.initialRouteData) { %>
         <script id="initial-route-data" type="application/json"><%- JSON.stringify(data.initialRouteData).replace(/</g, '\\u003c') %></script>
         <% } %>
         <script src="/js/vue.global.prod.js" defer></script>
         <script src="/js/vue-router.global.prod.js" defer></script>
-        <script src="/js/api.js?v=11" defer></script>
-        <script src="/js/composables.js?v=1" defer></script>
-        <script src="/js/components.js?v=15" defer></script>
-        <script src="/js/app.js?v=14" defer></script>
+        <script src="/js/api.js?v=12" defer></script>
+        <script src="/js/composables.js?v=2" defer></script>
+        <script src="/js/components.js?v=21" defer></script>
+        <script src="/js/app.js?v=17" defer></script>
         <script type="module">
             function syncThemeIcons(theme) {
                 const currentTheme = theme || document.documentElement.getAttribute('data-theme') || 'dark';

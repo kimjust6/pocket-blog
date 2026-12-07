@@ -1,19 +1,12 @@
 <script server>
-  const { getSitemapData } = require(`${__hooks}/pages/utils/blog.js`)
+  const { getSitemapIndexData } = require(`${__hooks}/pages/utils/blog.js`)
   const { escapeXml, safeToIsoString } = require(`${__hooks}/pages/utils/format.js`)
-  const sitemapData = getSitemapData()
-  const postsBlog = sitemapData.blogposts || []
-  const siteBaseUrl = sitemapData.baseUrl
+  const { latestUpdateRaw, baseUrl: siteBaseUrl } = getSitemapIndexData()
 
   response.header('Content-Type', 'application/xml; charset=utf-8')
   response.header('Cache-Control', 'public, max-age=3600, stale-while-revalidate=86400')
 
-  const safeIsoDate = (rawDate) =>
-    (safeToIsoString(rawDate) || new Date().toISOString()).replace(/\.\d{3}Z$/, 'Z')
-
-  const latestUpdate = (postsBlog && postsBlog.length > 0)
-    ? safeIsoDate(postsBlog[0].getString('updated') || postsBlog[0].getString('created'))
-    : safeIsoDate()
+  const latestUpdate = (safeToIsoString(latestUpdateRaw) || new Date().toISOString()).replace(/\.\d{3}Z$/, 'Z')
 
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">

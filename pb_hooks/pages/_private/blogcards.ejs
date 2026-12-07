@@ -1,5 +1,6 @@
 <script server>
     const { buildBlogPostsPayload } = require(`${__hooks}/pages/utils/blog.js`)
+    const { getPostTypeConfig } = require(`${__hooks}/pages/utils/constants.js`)
 
     if (typeof isHomepage === 'undefined') {
         var isHomepage = false
@@ -7,6 +8,7 @@
     if (typeof isClimbing === 'undefined') {
         var isClimbing = false
     }
+    const sectionCfg = getPostTypeConfig(isClimbing)
     const reqObj = typeof request !== 'undefined' ? request : null
     const postsPayload = buildBlogPostsPayload(isHomepage, isClimbing, params, reqObj, data)
     const {
@@ -29,29 +31,28 @@
     <div class="max-w-6xl mx-auto px-4">
         <div class="text-center">
             <% if (!isHomepage) { %>
-                <% const sectionPath=isClimbing ? '/climbing' : '/blog/posts' ; %>
+                <% const sectionPath = sectionCfg.routePrefix; %>
                     <a href="<%= sectionPath %>" class="no-underline">
                         <div class="mt-12 mb-6 text-center">
                             <h1 class="text-5xl font-bold text-accent">
-                                <%= isClimbing ? 'The Climbing Blog' : 'The Dev Blog' %>
+                                <%= sectionCfg.heading %>
                             </h1>
                         </div>
                     </a>
                     <p class="mt-8 text-lg text-base-content">
-                        <%= isClimbing ? 'A personal record of my falls, projects, and sends (on rock and in the gym).'
-                            : 'Explore recent insights, retrospectives, and stories.' %>
+                        <%= sectionCfg.subheading %>
                     </p>
                     <form role="search" action="<%= sectionPath %>" method="get"
                         class="my-6 flex justify-center w-full">
                         <div class="relative w-full max-w-xl">
                             <label for="site-search-input" class="sr-only">
-                                <%= isClimbing ? 'Search climbing logs' : 'Search blog posts' %>
+                                <%= sectionCfg.searchLabel %>
                             </label>
                             <input type="text" inputmode="search" role="searchbox" name="query" id="site-search-input"
                                 autocomplete="off" value="<%= postsPayload.rawQuery %>"
                                 class="input input-bordered w-full rounded-full bg-base-100 border border-base-content/30 pl-5 pr-24 text-base focus:outline-none focus:ring-2 focus:ring-primary shadow-sm [&::-webkit-search-cancel-button]:hidden [&::-webkit-search-decoration]:hidden [&::-webkit-search-results-button]:hidden [&::-webkit-search-results-decoration]:hidden"
-                                placeholder="<%= isClimbing ? 'Search climbs or locations...' : 'Search blogs...' %>"
-                                aria-label="<%= isClimbing ? 'Search climbing logs' : 'Search blog posts' %>" />
+                                placeholder="<%= sectionCfg.searchPlaceholder %>"
+                                aria-label="<%= sectionCfg.searchLabel %>" />
                             <div class="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-1"
                                 style="right: 0.75rem;">
                                 <% if (postsPayload.rawQuery) { %>
@@ -95,7 +96,9 @@
                             Post</span>
                         <% if (heroPost.heroImageUrl) { %>
                             <figure class="lg:w-1/2 h-auto m-0 rounded-t-lg lg:rounded-t-none lg:rounded-l-lg">
-                                <img src="<%= heroPost.heroImageUrl %>" alt="<%= heroPost.title %>"
+                                <img src="<%= heroPost.heroImageUrl %>"
+                                    <% if (heroPost.imageSrcset) { %>srcset="<%= heroPost.imageSrcset %>" sizes="(max-width: 1024px) 100vw, 50vw"<% } %>
+                                    alt="<%= heroPost.title %>"
                                     class="w-full h-full object-cover blog-image-transition rounded-t-lg lg:rounded-t-none lg:rounded-l-lg"
                                     style="--blog-image-id: blog-image-<%= heroPost.id %>; anchor-name: --blog-image"
                                     width="610" height="407" fetchpriority="high" decoding="async" />
@@ -165,6 +168,7 @@
                                                             class="h-auto md:h-48 overflow-hidden m-0 rounded-t-lg relative">
                                                             <% const isLcp=(!isHomepage && index===0); %>
                                                                 <img src="<%= blog.gridImageUrl %>"
+                                                                    <% if (blog.imageSrcset) { %>srcset="<%= blog.imageSrcset %>" sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 350px"<% } %>
                                                                     alt="<%= blog.title %>"
                                                                     class="w-full h-auto md:h-48 object-cover blog-image-transition rounded-t-lg"
                                                                     style="--blog-image-id: blog-image-<%= blog.id %>"

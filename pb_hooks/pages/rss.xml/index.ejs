@@ -7,6 +7,7 @@
     getPostDateRaw,
     toNoCookie,
     extractPreviewText,
+    extractPostTags,
     escapeXml,
     escapeCdata,
   } = require(`${__hooks}/pages/utils/format.js`)
@@ -75,18 +76,9 @@
     const fullContent = toNoCookie(rawContent)
     const imgUrl = getImageUrl(post)
 
-    let tags = []
-    if (isClimbing) {
-      tags.push('Climbing')
-      const climbType = post.getString('climbType')
-      if (climbType) tags.push(climbType)
-    } else {
-      tags.push('Software Development')
-      const blogTags = post.getString('tags')
-      if (blogTags) {
-        blogTags.split(';').map(t => t.trim()).filter(Boolean).forEach(t => tags.push(t))
-      }
-    }
+    const tags = isClimbing
+      ? ['Climbing', post.getString('climbType')].filter(Boolean)
+      : ['Software Development', ...extractPostTags(post, false)]
 
     const categoriesXml = tags.map(t => `      <category><![CDATA[${escapeCdata(t)}]]></category>`).join('\n')
 
