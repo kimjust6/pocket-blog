@@ -7,14 +7,15 @@
     getPostDateRaw,
     toNoCookie,
     extractPreviewText,
+    extractPostTags,
     escapeXml,
     escapeCdata,
-  } = require(`${__hooks}/pages/utils/common.js`)
-  const { getAllBlogPosts, getAllClimbingLogs } = require(`${__hooks}/pages/utils/pocket.js`)
+  } = require(`${__hooks}/pages/utils/format.js`)
+  const { getAllPosts } = require(`${__hooks}/pages/utils/pocket.js`)
 
   let devPosts = []
   try {
-    devPosts = (getAllBlogPosts("-manualPublishDate,-updated") || []).map(p => ({
+    devPosts = (getAllPosts("blog", "-manualPublishDate,-updated") || []).map(p => ({
       record: p,
       isClimbing: false,
       date: new Date(getPostDateRaw(p, false) || Date.now()),
@@ -25,7 +26,7 @@
 
   let climbingPosts = []
   try {
-    climbingPosts = (getAllClimbingLogs("-date") || []).map(p => ({
+    climbingPosts = (getAllPosts("climbing", "-date") || []).map(p => ({
       record: p,
       isClimbing: true,
       date: new Date(getPostDateRaw(p, true) || Date.now()),
@@ -75,18 +76,9 @@
     const fullContent = toNoCookie(rawContent)
     const imgUrl = getImageUrl(post)
 
-    let tags = []
-    if (isClimbing) {
-      tags.push('Climbing')
-      const climbType = post.getString('climbType')
-      if (climbType) tags.push(climbType)
-    } else {
-      tags.push('Software Development')
-      const blogTags = post.getString('tags')
-      if (blogTags) {
-        blogTags.split(';').map(t => t.trim()).filter(Boolean).forEach(t => tags.push(t))
-      }
-    }
+    const tags = isClimbing
+      ? ['Climbing', post.getString('climbType')].filter(Boolean)
+      : ['Software Development', ...extractPostTags(post, false)]
 
     const categoriesXml = tags.map(t => `      <category><![CDATA[${escapeCdata(t)}]]></category>`).join('\n')
 
@@ -127,7 +119,7 @@ ${categoriesXml}
     <managingEditor>${escapeXml(AUTHOR_NAME)}</managingEditor>
     <webMaster>${escapeXml(AUTHOR_NAME)}</webMaster>
     <image>
-      <url>${escapeXml(baseUrl)}/icon-192.png</url>
+      <url>${escapeXml(baseUrl)}/icons/icon-192.png</url>
       <title>${escapeXml(feedTitle)}</title>
       <link>${escapeXml(feedLink)}</link>
     </image>

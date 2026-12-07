@@ -48,6 +48,7 @@ function sendDiscordMessage2(message, userId = DISCORD_ID_JUSTIN) {
         const res = $http.send({
             url: DISCORD_API_ENDPOINT,
             method: "POST",
+            timeout: 5,
             headers: {
                 "Content-Type": "application/json",
             },
@@ -81,6 +82,7 @@ function discordRequest(url, token, body, phase, errorReasons, hasValidPayload) 
     const res = $http.send({
         url,
         method: "POST",
+        timeout: 5,
         headers: { Authorization: "Bot " + token, "Content-Type": "application/json" },
         body: JSON.stringify(body),
     });

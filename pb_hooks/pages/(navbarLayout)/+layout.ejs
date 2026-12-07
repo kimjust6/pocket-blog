@@ -24,20 +24,6 @@
         </script>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <meta
-            http-equiv="Content-Security-Policy"
-            content="
-                default-src 'self';
-                script-src 'self' 'unsafe-inline' 'unsafe-eval' https://*.youtube.com https://youtube.com https://*.ytimg.com https://www.googletagmanager.com https://www.google.com https://cdnjs.cloudflare.com;
-                frame-src 'self' https://*.youtube.com https://youtube.com https://*.youtube-nocookie.com;
-                img-src 'self' data: blob: https://*.ytimg.com https://*.youtube.com https://*.ggpht.com https://www.google.com https://www.googletagmanager.com;
-                connect-src 'self' https://*.youtube.com https://youtubei.googleapis.com https://yt3.ggpht.com https://www.google-analytics.com https://www.googletagmanager.com;
-                media-src 'self' blob: https://*.youtube.com https://*.googlevideo.com;
-                style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com;
-                font-src 'self' data: https://cdnjs.cloudflare.com;
-                worker-src 'self' blob:;
-            "
-        />
 
         <% data.metadata.forEach(function(ogTag) { %>
             <% if (ogTag && ogTag.content) { %>
@@ -64,47 +50,41 @@
         <meta name="apple-mobile-web-app-title" content="<%= data.siteName %>" />
         <meta name="theme-color" content="#2D6392" media="(prefers-color-scheme: light)" />
         <meta name="theme-color" content="#0f141c" media="(prefers-color-scheme: dark)" />
-        <meta name="theme-color" content="#0f141c" />
 
         <!-- Favicons & App Icons -->
-        <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-        <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
-        <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
-        <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
-        <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
+        <link rel="icon" type="image/svg+xml" href="/icons/favicon.svg" />
+        <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32x32.png" />
+        <link rel="icon" type="image/png" sizes="16x16" href="/icons/favicon-16x16.png" />
+        <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
+        <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
         <link rel="shortcut icon" type="image/x-icon" href="/favicon.ico" />
         <link rel="manifest" href="/site.webmanifest" />
 
         <!-- Styles & Preconnects -->
         <link href="<%=asset('/app.css')%>" rel="stylesheet" />
-        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" integrity="sha512-vswe+cgvic/XBoF1OcM/TeJ2FW0OofqAVdCZiEYkd6dwGXthvkSFWOoGGJgS2CW70VK5dQM5Oh+7ne47s74VTg==" crossorigin="anonymous" referrerpolicy="no-referrer" />
+        <%
+            const { buildLayoutContext } = require(`${__hooks}/pages/utils/blog.js`);
+            const { jsonLd, lcpPreload, appConfig } = buildLayoutContext(data);
+        %>
+        <% if (lcpPreload) { %>
+        <link rel="preload" as="image" href="<%= lcpPreload.href %>"<% if (lcpPreload.srcset) { %> imagesrcset="<%= lcpPreload.srcset %>" imagesizes="<%= lcpPreload.sizes %>"<% } %> fetchpriority="high" />
+        <% } %>
         <link rel="preconnect" href="https://www.googletagmanager.com" crossorigin />
         <link rel="dns-prefetch" href="https://www.googletagmanager.com" />
 
         <!-- Structured Data (JSON-LD) -->
-        <%
-            const { buildJsonLdGraph } = require(`${__hooks}/pages/utils/common.js`);
-            const jsonLd = buildJsonLdGraph(data);
-        %>
+        <% if (jsonLd) { %>
         <script type="application/ld+json">
 <%- JSON.stringify(jsonLd, null, 2).replace(/</g, '\\u003c') %>
         </script>
-        <script id="app-config-data" type="application/json"><%- JSON.stringify({
-            siteName: data.siteName,
-            currentYear: new Date().getFullYear(),
-            navigation: data.navigation || [],
-            socials: data.socials || []
-        }).replace(/</g, '\\u003c') %></script>
+        <% } %>
+        <script id="app-config-data" type="application/json"><%- JSON.stringify(appConfig).replace(/</g, '\\u003c') %></script>
         <% if (typeof data !== 'undefined' && data.initialRouteData) { %>
         <script id="initial-route-data" type="application/json"><%- JSON.stringify(data.initialRouteData).replace(/</g, '\\u003c') %></script>
         <% } %>
-        <script src="/js/vue.global.prod.js" defer></script>
+        <script src="/js/vue.runtime.global.prod.js" defer></script>
         <script src="/js/vue-router.global.prod.js" defer></script>
-        <script src="/js/api.js?v=11" defer></script>
-        <script src="/js/components.js?v=12" defer></script>
-        <script src="/js/app.js?v=11" defer></script>
-        <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js" defer></script>
-        <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/plugins/autoloader/prism-autoloader.min.js" defer></script>
+        <script src="/js/app.bundle.min.js?v=1" defer></script>
         <script type="module">
             function syncThemeIcons(theme) {
                 const currentTheme = theme || document.documentElement.getAttribute('data-theme') || 'dark';

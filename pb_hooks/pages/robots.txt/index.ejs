@@ -1,5 +1,5 @@
 <script server>
-    const { getBaseUrl } = require(`${__hooks}/pages/utils/common.js`)
+    const { getBaseUrl } = require(`${__hooks}/pages/utils/format.js`)
     const baseUrl = getBaseUrl()
 
     response.header('Content-Type', 'text/plain; charset=utf-8')
@@ -8,12 +8,12 @@ Allow: /
 Allow: /api/files/
 
 # Block private/API paths
+Disallow: /api/posts
+Disallow: /api/post
 Disallow: /api/
 Disallow: /_/
 
-# Sitemaps (all canonical aliases)
+# Sitemaps
 Sitemap: ${baseUrl}/sitemap.xml
-Sitemap: ${baseUrl}/sitemap
-Sitemap: ${baseUrl}/sitemap_index.xml
 Sitemap: ${baseUrl}/sitemap-index.xml`)
 </script>

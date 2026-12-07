@@ -1,17 +1,16 @@
 // Justin Blog Service Worker - Static Asset & Image Caching Only (HTML/Theme is never cached)
-const CACHE_VERSION = 'v9';
+const CACHE_VERSION = 'v13';
 const STATIC_CACHE = `justin-static-${CACHE_VERSION}`;
 const IMAGES_CACHE = `justin-images-${CACHE_VERSION}`;
 
 const PRECACHE_ASSETS = [
     '/app.css',
     '/site.webmanifest',
-    '/favicon.svg',
-    '/favicon-32x32.png',
-    '/favicon-16x16.png',
-    '/apple-touch-icon.png',
-    '/icon-192.png',
-    '/og-image.png'
+    '/icons/favicon.svg',
+    '/icons/favicon-32x32.png',
+    '/icons/favicon-16x16.png',
+    '/icons/apple-touch-icon.png',
+    '/icons/icon-192.png'
 ];
 
 // Install: Pre-cache core static assets
@@ -56,8 +55,13 @@ self.addEventListener('fetch', (event) => {
         return; // Pass through directly to network
     }
 
-    // Bypass analytics, auth and admin routes
-    if (url.pathname.startsWith('/_/') || url.pathname.startsWith('/api/admins') || url.pathname.includes('/auth-')) {
+    // Bypass analytics, auth, webhook, and JSON API routes (allow /api/files/ for images)
+    if (
+        url.pathname.startsWith('/_/') ||
+        url.pathname.startsWith('/clippy/') ||
+        (url.pathname.startsWith('/api/') && !url.pathname.startsWith('/api/files/')) ||
+        url.pathname.includes('/auth-')
+    ) {
         return;
     }
 
@@ -73,7 +77,7 @@ self.addEventListener('fetch', (event) => {
                             }
                             return networkResponse;
                         })
-                        .catch(() => cached);
+                        .catch(() => cached || new Response('Offline', { status: 503, statusText: 'Service Unavailable' }));
                     return cached || networkFetch;
                 });
             })

@@ -32,10 +32,11 @@ function getGaApiSecret() {
  * @param {Object} eventParams
  * @param {Object|null} req
  */
-function trackGAEvent(eventName, eventParams = {}, req = null) {
+function trackGAEvent(eventName, eventParams = {}, req = null, deps = {}) {
+    const logger = deps.logger || (typeof $app !== "undefined" && $app?.logger ? $app.logger() : null);
     try {
         const measurementId = GA_MEASUREMENT_ID || "G-6P8M4DJNQL";
-        const apiSecret = getGaApiSecret();
+        const apiSecret = typeof deps.getSecret === "function" ? deps.getSecret() : getGaApiSecret();
         if (!apiSecret) {
             return;
         }
@@ -73,10 +74,11 @@ function trackGAEvent(eventName, eventParams = {}, req = null) {
             ],
         };
 
+        const httpSend = deps.httpSend || (typeof $http !== "undefined" && $http.send ? $http.send.bind($http) : null);
         const sendRequest = () => {
             try {
-                if (typeof $http !== "undefined" && $http.send) {
-                    $http.send({
+                if (httpSend) {
+                    httpSend({
                         url,
                         method: "POST",
                         body: JSON.stringify(payload),
@@ -87,20 +89,20 @@ function trackGAEvent(eventName, eventParams = {}, req = null) {
                     });
                 }
             } catch (err) {
-                if (typeof $app !== "undefined" && $app.logger) {
-                    $app.logger().error("Failed to send GA event from backend", "error", err);
+                if (logger) {
+                    logger.error("Failed to send GA event from backend", "error", err);
                 }
             }
         };
 
-        if (typeof setTimeout === "function") {
+        if (typeof setTimeout === "function" && !deps.httpSend) {
             setTimeout(sendRequest, 0);
         } else {
             sendRequest();
         }
     } catch (err) {
-        if (typeof $app !== "undefined" && $app.logger) {
-            $app.logger().error("Failed to prepare GA event tracking", "error", err);
+        if (logger) {
+            logger.error("Failed to prepare GA event tracking", "error", err);
         }
     }
 }

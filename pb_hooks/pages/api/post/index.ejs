@@ -1,5 +1,5 @@
 <script server>
-    const { buildSinglePostPayload } = require(`${__hooks}/pages/utils/common.js`)
+    const { buildSinglePostPayload } = require(`${__hooks}/pages/utils/blog.js`)
 
     const isClimbing = String(params?.type || '').toLowerCase() === 'climbing'
     const reqObj = typeof request !== 'undefined' ? request : null

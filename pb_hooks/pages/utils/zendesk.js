@@ -150,8 +150,9 @@ function saveZendeskRecord(data) {
     record.set("ticketType", getTicketType(data));
     record.set("zendeskUserId", assigneeId);
     record.set("zendeskActorId", actorId);
-    record.set("created", Date.now());
-    record.set("updated", Date.now());
+    const nowIso = new Date().toISOString().replace("T", " ");
+    record.set("created", nowIso);
+    record.set("updated", nowIso);
 
     $app.save(record);
 }
@@ -170,8 +171,7 @@ function findRecentTicketsByTicketNumber2(data, timeInSeconds = 10, actorId = nu
     const now = new Date();
     const dateStart = new Date(now.getTime() - timeInSeconds * 1000)
         .toISOString()
-        .replace("T", " ")
-        .replace("Z", "Z");
+        .replace("T", " ");
 
     let filter = "ticketId = {:ticketId} && created >= {:dateStart}";
     const filterParams = { ticketId, dateStart };

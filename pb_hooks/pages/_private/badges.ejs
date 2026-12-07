@@ -10,7 +10,10 @@
         <% const badgeHref = baseSectionPath + '?query=' + encodeURIComponent(badge.query || badge.text); %>
         <% if (nestedInLink) { %>
             <span
+                role="button"
+                tabindex="0"
                 onclick="event.preventDefault(); event.stopPropagation(); window.location.href='<%= badgeHref %>';"
+                onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();event.stopPropagation();window.location.href='<%= badgeHref %>';}"
                 class="badge tag-pill <%= sizeCls %>">
                 <% if (badge.isLocation) { %>
                     <%- include('icon.ejs', { name: 'location', iconClass: 'h-3.5 w-3.5 mr-1 inline-block transition-transform duration-200' }) %>

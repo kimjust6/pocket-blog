@@ -2,12 +2,13 @@
     'use strict';
 
     function initApp() {
-        if (typeof Vue === 'undefined' || typeof VueRouter === 'undefined' || !window.BlogComponents || !window.BlogApi) return;
+        if (typeof Vue === 'undefined' || typeof VueRouter === 'undefined' || !window.BlogComponents || !window.BlogApi || !window.BlogComposables) return;
         const mountEl = document.getElementById('app');
         const initialScriptEl = document.getElementById('initial-route-data');
         if (!mountEl || !initialScriptEl) return;
 
         const {
+            IMAGE_SIZES,
             readJsonScript,
             isDesktop,
             safeDecodePath,
@@ -17,11 +18,20 @@
         } = window.BlogApi;
 
         const {
+            useRouteLoader,
+            useInfiniteScroll,
+            useDebouncedSearch,
+        } = window.BlogComposables;
+
+        const {
+            DEFAULT_SITE_NAME,
             trackPostClick,
-            enhanceCodeBlocks: enhanceCodeBlocksDom,
             AppIcon,
             PostBadgeList,
             PostGridCard,
+            HeroPostCard,
+            AdjacentPostsNav,
+            ProseContent,
             HeroSection,
             SearchBar,
             PaginationNav,
@@ -29,18 +39,20 @@
             SiteSidebar,
             SiteFooter,
             NotFoundView,
+            RouteErrorView,
             StaticPageView,
         } = window.BlogComponents;
 
         const initialPayload = readJsonScript('initial-route-data', null);
         const appConfig = readJsonScript('app-config-data', {
-            siteName: 'The Justin Blog',
+            siteName: DEFAULT_SITE_NAME,
             currentYear: new Date().getFullYear(),
             navigation: [
                 { title: 'Climbing', url: '/climbing' },
                 { title: 'Development', url: '/blog/posts' },
             ],
             socials: [],
+            staticPages: [],
         });
 
         const {
@@ -53,17 +65,34 @@
             prefetchTargetRoute,
         } = createBlogClient(initialPayload);
 
-        const { createApp, ref, computed, watch, nextTick, onBeforeUnmount } = Vue;
+        const { createApp, ref, shallowRef, computed, watch, nextTick, onBeforeUnmount, inject } = Vue;
         const { createRouter, createWebHistory, useRoute, useRouter } = VueRouter;
+
+        const DEFAULT_SECTION_META = {
+            blog: {
+                heading: 'The Dev Blog',
+                subheading: 'Explore recent insights, retrospectives, and stories.',
+                searchPlaceholder: 'Search blogs...',
+                searchLabel: 'Search blog posts',
+            },
+            climbing: {
+                heading: 'The Climbing Blog',
+                subheading: 'A personal record of my falls, projects, and sends (on rock and in the gym).',
+                searchPlaceholder: 'Search climbs or locations...',
+                searchLabel: 'Search climbing logs',
+            },
+        };
 
         const BlogListView = {
             name: 'BlogListView',
             components: {
                 HeroSection,
+                HeroPostCard,
                 PostGridCard,
                 PostBadgeList,
                 SearchBar,
                 PaginationNav,
+                RouteErrorView,
                 AppIcon,
             },
             props: {
@@ -72,9 +101,10 @@
             setup(props) {
                 const route = useRoute();
                 const router = useRouter();
+                const injectedConfig = inject('appConfig', {});
 
-                const loading = ref(false);
-                const payload = ref(null);
+                const { loading, fetchError, runLoad } = useRouteLoader();
+                const payload = shallowRef(null);
                 const searchQuery = ref('');
                 const searchBarRef = ref(null);
                 const infiniteTrigger = ref(null);
@@ -84,11 +114,12 @@
                 const loadingMore = ref(false);
                 const hasMore = ref(false);
 
-                let observer = null;
-                let activeController = null;
-
                 const isHomepage = computed(() => props.section === 'home');
                 const isClimbing = computed(() => props.section === 'climbing');
+                const sectionMeta = computed(() => {
+                    const key = isClimbing.value ? 'climbing' : 'blog';
+                    return injectedConfig.sections?.[key] || DEFAULT_SECTION_META[key];
+                });
                 const basePath = computed(() => (isClimbing.value ? '/climbing' : '/blog/posts'));
                 const currentPage = computed(() => payload.value?.currentPage || 1);
                 const totalPages = computed(() => payload.value?.totalPages || 1);
@@ -101,32 +132,11 @@
                     ...extraPosts.value,
                 ]);
 
-                function disconnectObserver() {
-                    if (observer) {
-                        observer.disconnect();
-                        observer = null;
-                    }
-                }
-
-                function setupObserver() {
-                    disconnectObserver();
-                    if (!isHomepage.value || !hasMore.value) return;
-
-                    observer = new IntersectionObserver(
-                        (entries) => {
-                            if (entries[0] && entries[0].isIntersecting && hasMore.value && !loadingMore.value) {
-                                loadMore();
-                            }
-                        },
-                        { threshold: 0.1, rootMargin: '0px' }
-                    );
-
-                    nextTick(() => {
-                        if (infiniteTrigger.value && observer) {
-                            observer.observe(infiniteTrigger.value);
-                        }
-                    });
-                }
+                const { setup: setupObserver, disconnect: disconnectObserver } = useInfiniteScroll(infiniteTrigger, {
+                    isEnabled: () => isHomepage.value && hasMore.value,
+                    isLoading: () => loadingMore.value,
+                    onLoadMore: loadMore,
+                });
 
                 async function loadMore() {
                     if (loadingMore.value || !hasMore.value || !isHomepage.value) return;
@@ -206,56 +216,36 @@
                     });
                 }
 
-                async function loadRouteData() {
-                    disconnectObserver();
-                    if (activeController) {
-                        activeController.abort();
-                        activeController = null;
-                    }
-
-                    const hydrated = consumeInitialPayload(
-                        'posts-list',
-                        (p) => p.isHomepage === isHomepage.value && p.isClimbing === isClimbing.value
-                    );
-                    if (hydrated) {
-                        applyPayload(hydrated);
-                        return;
-                    }
-
-                    const prefetched = consumeResolvedPayload(route.fullPath, 'posts-list');
-                    if (prefetched && prefetched.entry) {
-                        loading.value = false;
-                        applyPayload(prefetched.entry.data, prefetched.entry);
-                        return;
-                    }
-
-                    loading.value = true;
-                    const controller = new AbortController();
-                    activeController = controller;
-
-                    try {
-                        const entry = await fetchPostsPayload(props.section, route.query, controller.signal);
-                        if (controller.signal.aborted) return;
-                        applyPayload(entry.data, entry);
-                    } catch (err) {
-                        if (err.name !== 'AbortError') {
-                            console.error('Error loading posts:', err);
-                        }
-                    } finally {
-                        if (activeController === controller) {
-                            loading.value = false;
-                            activeController = null;
-                        }
-                    }
+                function loadRouteData() {
+                    return runLoad({
+                        onBefore: disconnectObserver,
+                        tryHydrate: () => {
+                            const hydrated = consumeInitialPayload(
+                                'posts-list',
+                                (p) => p.isHomepage === isHomepage.value && p.isClimbing === isClimbing.value
+                            );
+                            if (hydrated) applyPayload(hydrated);
+                            return hydrated;
+                        },
+                        tryPrefetch: () => {
+                            const prefetched = consumeResolvedPayload(route.fullPath, 'posts-list');
+                            if (prefetched && prefetched.entry) {
+                                applyPayload(prefetched.entry.data, prefetched.entry);
+                                return prefetched;
+                            }
+                            return null;
+                        },
+                        fetchRemote: (signal) => fetchPostsPayload(props.section, route.query, signal),
+                        onSuccess: (entry) => applyPayload(entry.data, entry),
+                    });
                 }
 
-                let debounceTimer = null;
+                const { schedule: scheduleSearch, cancel: cancelSearch } = useDebouncedSearch((val) => {
+                    performSearch(val, false);
+                }, 500);
 
                 function performSearch(queryText, isManual = false) {
-                    if (debounceTimer) {
-                        clearTimeout(debounceTimer);
-                        debounceTimer = null;
-                    }
+                    cancelSearch();
                     const trimmed = (queryText || '').trim();
                     const currentQuery = (route.query.query || '').trim();
 
@@ -277,12 +267,7 @@
 
                 function onSearchInput(val) {
                     searchQuery.value = val;
-                    if (debounceTimer) {
-                        clearTimeout(debounceTimer);
-                    }
-                    debounceTimer = setTimeout(() => {
-                        performSearch(val, false);
-                    }, 500);
+                    scheduleSearch(val);
                 }
 
                 function handleSearch() {
@@ -290,10 +275,7 @@
                 }
 
                 function clearSearch() {
-                    if (debounceTimer) {
-                        clearTimeout(debounceTimer);
-                        debounceTimer = null;
-                    }
+                    cancelSearch();
                     searchQuery.value = '';
                     if (searchBarRef.value && isDesktop()) {
                         searchBarRef.value.focusInput();
@@ -317,22 +299,16 @@
                     { immediate: true }
                 );
 
-                onBeforeUnmount(() => {
-                    disconnectObserver();
-                    if (activeController) activeController.abort();
-                    if (debounceTimer) {
-                        clearTimeout(debounceTimer);
-                        debounceTimer = null;
-                    }
-                });
-
                 return {
-                    siteName: appConfig.siteName || 'The Justin Blog',
-                    socials: appConfig.socials || [],
+                    siteName: injectedConfig.siteName || DEFAULT_SITE_NAME,
+                    socials: injectedConfig.socials || [],
                     loading,
+                    fetchError,
                     payload,
+                    loadRouteData,
                     isHomepage,
                     isClimbing,
+                    sectionMeta,
                     basePath,
                     searchQuery,
                     searchBarRef,
@@ -364,12 +340,12 @@
                                     <router-link :to="basePath" class="no-underline">
                                         <div class="mt-12 mb-6 text-center">
                                             <h1 class="text-5xl font-bold text-accent">
-                                                {{ isClimbing ? 'The Climbing Blog' : 'The Dev Blog' }}
+                                                {{ sectionMeta.heading }}
                                             </h1>
                                         </div>
                                     </router-link>
                                     <p class="mt-8 text-lg text-base-content">
-                                        {{ isClimbing ? 'A personal record of my falls, projects, and sends (on rock and in the gym).' : 'Explore recent insights, retrospectives, and stories.' }}
+                                        {{ sectionMeta.subheading }}
                                     </p>
                                     <search-bar
                                         ref="searchBarRef"
@@ -377,8 +353,8 @@
                                         @update:model-value="onSearchInput"
                                         :action="basePath"
                                         :loading="loading"
-                                        :placeholder="isClimbing ? 'Search climbs or locations...' : 'Search blogs...'"
-                                        :label="isClimbing ? 'Search climbing logs' : 'Search blog posts'"
+                                        :placeholder="sectionMeta.searchPlaceholder"
+                                        :label="sectionMeta.searchLabel"
                                         @submit="handleSearch"
                                         @clear="clearSearch"
                                     />
@@ -396,53 +372,13 @@
                             <div v-if="loading && !payload" class="py-16 flex justify-center">
                                 <span class="loading loading-spinner loading-lg text-accent" role="status" aria-label="Loading posts"></span>
                             </div>
+                            <route-error-view v-else-if="fetchError && !payload" @retry="loadRouteData" />
                             <template v-else-if="payload">
                                 <!-- Hero Post -->
-                                <div v-if="heroPost" class="mb-24">
-                                    <router-link :to="heroPost.link" class="no-underline group" @click="trackPostClick(heroPost)">
-                                        <div class="card w-full lg:card-side glass-card shadow-2xl lg:shadow-xl blog-card-transition overflow-hidden rounded-xl relative"
-                                            :style="'--blog-card-id: blog-card-' + heroPost.id">
-                                            <span
-                                                class="absolute py-1 px-2 sm:py-2 sm:px-4 bg-accent/90 backdrop-blur-md border border-accent-content/20 shadow-lg text-accent-content text-xs md:text-sm lg:text-base font-semibold uppercase tracking-wide z-10 rounded-full"
-                                                style="position-anchor: --blog-image; bottom:calc(anchor(bottom) + 0.75rem); left:calc(anchor(left) + 0.75rem); view-transition-name: latest-post-badge">Latest Post</span>
-                                            <figure v-if="heroPost.heroImageUrl" class="lg:w-1/2 h-auto m-0 rounded-t-lg lg:rounded-t-none lg:rounded-l-lg">
-                                                <img :src="heroPost.heroImageUrl" :alt="heroPost.title"
-                                                    class="w-full h-full object-cover blog-image-transition rounded-t-lg lg:rounded-t-none lg:rounded-l-lg"
-                                                    :style="'--blog-image-id: blog-image-' + heroPost.id + '; anchor-name: --blog-image'"
-                                                    width="610" height="407" fetchpriority="high" decoding="async" />
-                                            </figure>
-                                            <div class="card-body lg:w-1/2 justify-center blog-body-transition p-8 md:p-12">
-                                                <h2 class="card-title text-3xl md:text-4xl font-bold text-secondary mt-0 blog-title-transition"
-                                                    :style="'--blog-title-id: blog-title-' + heroPost.id">
-                                                    {{ heroPost.title }}
-                                                </h2>
-                                                <post-badge-list
-                                                    :badges="heroPost.badges || []"
-                                                    :item-is-climbing="!!heroPost.itemIsClimbing"
-                                                    size-class="lg:badge-lg"
-                                                    wrap-class="flex flex-wrap pb-4 gap-2"
-                                                    :stop-propagation="true"
-                                                />
-                                                <p class="text-lg text-base-content mt-4 line-clamp-4">
-                                                    {{ heroPost.previewText }}
-                                                </p>
-                                                <div class="text-sm text-base-content/60 flex items-center gap-2 mt-2">
-                                                    <span>{{ heroPost.formattedDate }}</span>
-                                                    <template v-if="heroPost.readingTime">
-                                                        <span>•</span>
-                                                        <span class="inline-flex items-center gap-1 opacity-75">
-                                                            <app-icon name="clock" />
-                                                            {{ heroPost.readingTime }}
-                                                        </span>
-                                                    </template>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </router-link>
-                                </div>
+                                <hero-post-card v-if="heroPost" :post="heroPost" />
 
                                 <div v-if="hasNoSearchResults" class="mx-auto max-w-xl py-16 text-center">
-                                    <h1 class="mb-4 text-5xl font-bold text-accent">No search results</h1>
+                                    <h2 class="mb-4 text-5xl font-bold text-accent">No search results</h2>
                                     <p class="mb-6 text-lg text-base-content">
                                         {{ isClimbing ? 'No climbing entries' : 'No blog posts' }} matched "{{ displayQuery }}".
                                     </p>
@@ -494,110 +430,76 @@
 
         const BlogDetailView = {
             name: 'BlogDetailView',
-            components: { NotFoundView, PostBadgeList, AppIcon },
+            components: { NotFoundView, RouteErrorView, PostBadgeList, AppIcon, ProseContent, AdjacentPostsNav },
             props: {
                 isClimbing: { type: Boolean, default: false },
             },
             setup(props) {
                 const route = useRoute();
                 const router = useRouter();
-                const loading = ref(false);
-                const post = ref(null);
+                const injectedConfig = inject('appConfig', {});
+                const { loading, fetchError, runLoad } = useRouteLoader();
+                const post = shallowRef(null);
                 const notFound = ref(false);
-                let activeController = null;
 
-                async function loadPost() {
-                    if (activeController) {
-                        activeController.abort();
-                        activeController = null;
-                    }
-
-                    const hydratedPost = consumeInitialPayload(
-                        'post-detail',
-                        (p) => !!p.post?.isClimbing === !!props.isClimbing
-                    );
-                    if (hydratedPost) {
-                        post.value = hydratedPost.post;
-                        notFound.value = false;
-                        if (hydratedPost.pageTitle) document.title = hydratedPost.pageTitle;
-                        return;
-                    }
-
-                    const hydratedNotFound = consumeInitialPayload('not-found');
-                    if (hydratedNotFound) {
+                function applyDetailEntry(entry) {
+                    const json = entry.data || {};
+                    if (!entry.found) {
                         post.value = null;
                         notFound.value = true;
-                        document.title = hydratedNotFound.pageTitle || appConfig.siteName || 'The Justin Blog';
+                        document.title = json.pageTitle || injectedConfig.siteName || DEFAULT_SITE_NAME;
                         return;
                     }
-
-                    const prefetched = consumeResolvedPayload(route.fullPath, 'post-detail');
-                    if (prefetched && prefetched.entry) {
-                        const entry = prefetched.entry;
-                        loading.value = false;
-                        if (!entry.found) {
-                            post.value = null;
-                            notFound.value = true;
-                            document.title = entry.data?.pageTitle || appConfig.siteName || 'The Justin Blog';
-                        } else {
-                            post.value = entry.data.post;
-                            notFound.value = false;
-                            if (entry.data.pageTitle) document.title = entry.data.pageTitle;
-                        }
-                        return;
-                    }
-
-                    loading.value = true;
+                    post.value = json.post;
                     notFound.value = false;
-                    const controller = new AbortController();
-                    activeController = controller;
-
-                    try {
-                        const entry = await fetchSinglePostPayload(props.isClimbing, route.params, controller.signal);
-                        if (controller.signal.aborted) return;
-                        const json = entry.data || {};
-
-                        if (!entry.found) {
-                            post.value = null;
-                            notFound.value = true;
-                            document.title = json.pageTitle || appConfig.siteName || 'The Justin Blog';
-                            return;
-                        }
-
-                        post.value = json.post;
-                        notFound.value = false;
-                        if (json.pageTitle) document.title = json.pageTitle;
-                        enhanceCodeBlocks();
-
-                        if (
-                            json.canonicalPath &&
-                            safeDecodePath(route.path) !== safeDecodePath(json.canonicalPath)
-                        ) {
-                            router.replace(json.canonicalPath);
-                        }
-                    } catch (err) {
-                        if (err.name !== 'AbortError') {
-                            console.error('Error loading post:', err);
-                            notFound.value = true;
-                        }
-                    } finally {
-                        if (activeController === controller) {
-                            loading.value = false;
-                            activeController = null;
-                        }
-                    }
+                    if (json.pageTitle) document.title = json.pageTitle;
                 }
 
-                function enhanceCodeBlocks() {
-                    Vue.nextTick(() => {
-                        const container = document.querySelector('.hero-content .prose');
-                        if (!container) return;
-                        if (typeof enhanceCodeBlocksDom === 'function') {
-                            enhanceCodeBlocksDom(container);
-                        }
-                        if (window.Prism && typeof window.Prism.highlightAllUnder === 'function') {
-                            window.Prism.highlightAllUnder(container);
-                        }
+                function loadPost() {
+                    return runLoad({
+                        tryHydrate: () => {
+                            const hydratedPost = consumeInitialPayload(
+                                'post-detail',
+                                (p) => !!p.post?.isClimbing === !!props.isClimbing
+                            );
+                            if (hydratedPost) {
+                                post.value = hydratedPost.post;
+                                notFound.value = false;
+                                if (hydratedPost.pageTitle) document.title = hydratedPost.pageTitle;
+                                return hydratedPost;
+                            }
+                            const hydratedNotFound = consumeInitialPayload('not-found');
+                            if (hydratedNotFound) {
+                                post.value = null;
+                                notFound.value = true;
+                                document.title = hydratedNotFound.pageTitle || injectedConfig.siteName || DEFAULT_SITE_NAME;
+                                return hydratedNotFound;
+                            }
+                            return null;
+                        },
+                        tryPrefetch: () => {
+                            const prefetched = consumeResolvedPayload(route.fullPath, 'post-detail');
+                            if (prefetched && prefetched.entry) {
+                                applyDetailEntry(prefetched.entry);
+                                return prefetched;
+                            }
+                            return null;
+                        },
+                        fetchRemote: (signal) => {
+                            notFound.value = false;
+                            return fetchSinglePostPayload(props.isClimbing, route.params, signal);
+                        },
+                        onSuccess: (entry) => {
+                            applyDetailEntry(entry);
+                            const canonicalPath = entry.data?.canonicalPath;
+                            if (
+                                entry.found &&
+                                canonicalPath &&
+                                safeDecodePath(route.path) !== safeDecodePath(canonicalPath)
+                            ) {
+                                router.replace(canonicalPath);
+                            }
+                        },
                     });
                 }
 
@@ -609,69 +511,38 @@
                     }
                 }
 
-                function handleProseClick(event) {
-                    const anchor = event.target && event.target.closest ? event.target.closest('a') : null;
-                    if (!anchor || !anchor.href) return;
-                    if (anchor.target === '_blank' || anchor.hasAttribute('download')) return;
-
-                    try {
-                        const url = new URL(anchor.href, window.location.origin);
-                        if (url.origin !== window.location.origin) return;
-                        if (
-                            url.pathname.startsWith('/api/') ||
-                            url.pathname.startsWith('/_/') ||
-                            url.pathname.startsWith('/clippy/') ||
-                            url.pathname.endsWith('.xml') ||
-                            url.pathname.endsWith('.txt')
-                        ) {
-                            return;
-                        }
-                        event.preventDefault();
-                        router.push(url.pathname + url.search + url.hash);
-                    } catch (_) { }
-                }
-
                 watch(
                     () => [props.isClimbing, route.fullPath],
                     () => loadPost(),
                     { immediate: true }
                 );
 
-                onBeforeUnmount(() => {
-                    if (activeController) activeController.abort();
-                });
-
-                const adjacentCards = computed(() => {
-                    if (!post.value) return [];
-                    const noun = post.value.isClimbing ? 'Log' : 'Post';
-                    return [
-                        { key: 'prev', item: post.value.prevPost, label: `Older ${noun}`, isNext: false },
-                        { key: 'next', item: post.value.nextPost, label: `Newer ${noun}`, isNext: true },
-                    ];
-                });
-
                 return {
-                    siteName: appConfig.siteName || 'The Justin Blog',
+                    siteName: injectedConfig.siteName || DEFAULT_SITE_NAME,
+                    detailSizes: IMAGE_SIZES.detail,
                     loading,
+                    fetchError,
                     post,
                     notFound,
-                    adjacentCards,
+                    loadPost,
                     goBack,
-                    handleProseClick,
                 };
             },
             template: `
                 <not-found-view v-if="notFound" :site-name="siteName" />
+                <route-error-view v-else-if="fetchError" @retry="loadPost" />
                 <div v-else-if="loading && !post" class="bg-base-200 py-24 min-h-[calc(100vh-12.54rem)] flex justify-center items-start">
                     <span class="loading loading-spinner loading-lg text-accent" role="status" aria-label="Loading post"></span>
                 </div>
                 <div v-else-if="post" class="hero bg-base-200 py-12 min-h-[calc(100vh-12.54rem)] flex flex-col items-center justify-start blog-card-transition"
                     :style="'--blog-card-id: blog-card-' + post.id">
-                    <div class="hero-content max-w-4xl flex flex-col w-full gap-0">
+                    <div class="hero-content max-w-4xl 2xl:max-w-6xl flex flex-col w-full gap-0">
                         <img v-if="post.imageUrl" :src="post.imageUrl"
-                            class="rounded-xl shadow-lg w-full h-auto max-h-96 object-cover m-0 mb-6 blog-image-transition"
+                            :srcset="post.imageSrcset || null"
+                            :sizes="post.imageSrcset ? detailSizes : null"
+                            class="rounded-xl shadow-lg w-full h-auto max-h-96 2xl:max-h-[30rem] object-cover m-0 mb-6 blog-image-transition"
                             :style="'--blog-image-id: blog-image-' + post.id + '; aspect-ratio: 16/9;'"
-                            :alt="post.title" width="896" height="504" fetchpriority="high" decoding="async" />
+                            :alt="post.coverImageAlt || post.title" width="896" height="504" fetchpriority="high" decoding="async" />
 
                         <div class="w-full pt-6 pb-8 border-b border-base-content/10 flex flex-col gap-4">
                             <h1 class="text-4xl md:text-5xl font-bold text-accent leading-tight blog-title-transition text-center mb-2"
@@ -703,7 +574,8 @@
                                 <div class="text-right flex flex-col items-end gap-1">
                                     <div>
                                         {{ post.dateLabel }}:
-                                        <strong>{{ post.formattedDate }}</strong>
+                                        <time v-if="post.dateIso" :datetime="post.dateIso"><strong>{{ post.formattedDate }}</strong></time>
+                                        <strong v-else>{{ post.formattedDate }}</strong>
                                         <template v-if="post.readingTime">
                                             <span class="mx-1 text-base-content/40">•</span>
                                             <span class="inline-flex items-center gap-1 text-xs opacity-75">
@@ -713,55 +585,33 @@
                                         </template>
                                     </div>
                                     <div v-if="post.formattedUpdated" class="text-xs text-base-content/70">
-                                        Updated: <strong>{{ post.formattedUpdated }}</strong>
+                                        Updated:
+                                        <time v-if="post.updatedIso" :datetime="post.updatedIso"><strong>{{ post.formattedUpdated }}</strong></time>
+                                        <strong v-else>{{ post.formattedUpdated }}</strong>
                                     </div>
                                 </div>
                             </div>
                         </div>
 
-                        <div class="w-full self-start backdrop-blur-md px-4 sm:px-8 pt-6 pb-8 rounded-xl" @click="handleProseClick">
-                            <div class="prose max-w-none text-base-content min-w-0 w-full font-normal leading-relaxed"
-                                v-html="post.cleanContent"></div>
-                            <div v-if="post.cleanContent2"
-                                class="prose max-w-none text-base-content mt-6 min-w-0 w-full font-normal leading-relaxed"
-                                v-html="post.cleanContent2"></div>
-                        </div>
+                        <prose-content :content="post.cleanContent" :secondary-content="post.cleanContent2 || ''" />
 
-                        <!-- Previous & Next Post Navigation -->
-                        <nav v-if="post.prevPost || post.nextPost" aria-label="Adjacent Posts" class="w-full mt-10 pt-8 border-t border-base-content/10 grid grid-cols-1 sm:grid-cols-2 gap-4">
-                            <template v-for="nav in adjacentCards" :key="nav.key">
-                                <router-link v-if="nav.item" :to="nav.item.link"
-                                    class="card bg-base-100 hover:bg-base-200 border border-base-content/10 p-5 rounded-xl no-underline transition-all duration-200 group flex flex-col justify-between"
-                                    :class="nav.isNext ? 'sm:text-right' : ''">
-                                    <span class="text-xs font-semibold uppercase tracking-wider text-accent flex items-center gap-1.5 mb-2"
-                                        :class="nav.isNext ? 'sm:justify-end' : ''">
-                                        <app-icon v-if="!nav.isNext" name="back" />
-                                        {{ nav.label }}
-                                        <app-icon v-if="nav.isNext" name="next" />
-                                    </span>
-                                    <span class="text-base font-bold text-base-content group-hover:text-primary transition-colors duration-200 line-clamp-2">
-                                        {{ nav.item.title }}
-                                    </span>
-                                    <span class="text-xs text-base-content/60 mt-3">{{ nav.item.formattedDate }}</span>
-                                </router-link>
-                                <div v-else-if="!nav.isNext" class="hidden sm:block"></div>
-                            </template>
-                        </nav>
+                        <adjacent-posts-nav
+                            :prev-post="post.prevPost"
+                            :next-post="post.nextPost"
+                            :is-climbing="!!post.isClimbing"
+                        />
                     </div>
                 </div>
             `,
         };
 
-        const siteTitle = appConfig.siteName || 'The Justin Blog';
-        const staticRoutes = [
-            { path: '/faq', name: 'faq', heading: 'Frequently Asked Questions', text: 'faq' },
-            { path: '/privacy', name: 'privacy', heading: 'Privacy Policy', text: 'privacy' },
-            { path: '/terms', name: 'terms', heading: 'Terms of Service', text: 'terms of service' },
-        ].map(({ path, name, heading, text }) => ({
+        const siteTitle = appConfig.siteName || DEFAULT_SITE_NAME;
+        const staticRoutes = (appConfig.staticPages || []).map(({ path, name, heading, sections }) => ({
             path,
             name,
             component: StaticPageView,
-            props: { heading, text, siteName: siteTitle, onEnter: () => consumeInitialPayload('static-page') },
+            meta: { title: `${heading} | ${siteTitle}` },
+            props: { heading, sections, siteName: siteTitle, onEnter: () => consumeInitialPayload('static-page') },
         }));
 
         const routes = [
@@ -778,12 +628,14 @@
                 path: '/pagenotfound',
                 name: 'pagenotfound',
                 component: NotFoundView,
+                meta: { title: `404 - Page Not Found | ${siteTitle}` },
                 props: { siteName: siteTitle, onEnter: () => consumeInitialPayload('not-found') },
             },
             {
                 path: '/:pathMatch(.*)*',
                 name: 'not-found',
                 component: NotFoundView,
+                meta: { title: `404 - Page Not Found | ${siteTitle}` },
                 props: { siteName: siteTitle, onEnter: () => consumeInitialPayload('not-found') },
             },
         ];
@@ -915,6 +767,9 @@
                 resolvePendingViewUpdate();
                 return;
             }
+            if (to.meta && to.meta.title) {
+                document.title = to.meta.title;
+            }
             if (from !== VueRouter.START_LOCATION && typeof window.gtag === 'function') {
                 nextTick(() => {
                     window.gtag('event', 'page_view', {
@@ -962,7 +817,7 @@
                     <div class="drawer-content flex min-h-full flex-col">
                         <site-navbar :navigation="navigation" :current-theme="currentTheme" @toggle-theme="onToggleTheme" />
                         <main id="main-content" tabindex="-1" class="prose max-w-none flex-1 pt-16">
-                            <router-view></router-view>
+                            <router-view :key="$route.name || $route.path"></router-view>
                         </main>
                     </div>
                     <site-sidebar :navigation="navigation" @close="drawerOpen = false" />
@@ -971,6 +826,10 @@
             `,
         });
 
+        app.config.errorHandler = (err, _instance, info) => {
+            console.error('Vue runtime error:', info, err);
+        };
+        app.provide('appConfig', appConfig);
         app.use(router);
         router.isReady().then(() => {
             app.mount(mountEl);

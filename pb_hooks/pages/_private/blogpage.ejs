@@ -1,5 +1,6 @@
 <script server>
-    const { prepareBlogSingleViewData } = require(`${__hooks}/pages/utils/common.js`)
+    const { prepareBlogSingleViewData } = require(`${__hooks}/pages/utils/blog.js`)
+    const { IMAGE_SIZES } = require(`${__hooks}/pages/utils/constants.js`)
 
     if (typeof isClimbing === 'undefined') {
         var isClimbing = false
@@ -19,11 +20,12 @@
 <% } else { %>
     <article class="hero bg-base-200 py-12 min-h-[calc(100vh-12.54rem)] flex flex-col items-center justify-start blog-card-transition"
         style="--blog-card-id: blog-card-<%= blogView.id %>">
-        <div class="hero-content max-w-4xl flex flex-col w-full gap-0">
+        <div class="hero-content max-w-4xl 2xl:max-w-6xl flex flex-col w-full gap-0">
             <!-- Blog Image -->
             <% if (blogView.imageUrl) { %>
                 <img src="<%= blogView.imageUrl %>"
-                    class="rounded-xl shadow-lg w-full h-auto max-h-96 object-cover m-0 mb-6 blog-image-transition"
+                    <% if (blogView.imageSrcset) { %>srcset="<%= blogView.imageSrcset %>" sizes="<%= IMAGE_SIZES.detail %>"<% } %>
+                    class="rounded-xl shadow-lg w-full h-auto max-h-96 2xl:max-h-[30rem] object-cover m-0 mb-6 blog-image-transition"
                     style="--blog-image-id: blog-image-<%= blogView.id %>; aspect-ratio: 16/9;"
                     alt="<%= blogView.coverImageAlt || blogView.title %>" width="896" height="504" fetchpriority="high" decoding="async" />
             <% } %>
@@ -104,24 +106,24 @@
             <% if (blogView.prevPost || blogView.nextPost) { %>
                 <% const postNoun = blogView.isClimbing ? 'Log' : 'Post'; %>
                 <% const adjacentCards = [
-                    { item: blogView.prevPost, label: `Older ${postNoun}`, isNext: false },
-                    { item: blogView.nextPost, label: `Newer ${postNoun}`, isNext: true },
+                    { item: blogView.nextPost, label: `Newer ${postNoun}`, isRight: false },
+                    { item: blogView.prevPost, label: `Older ${postNoun}`, isRight: true },
                 ]; %>
-                <nav aria-label="Adjacent Posts" class="w-full mt-10 pt-8 border-t border-base-content/10 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <nav aria-label="Adjacent Posts" class="w-full mt-10 pt-8 border-t border-base-content/10 flex flex-col sm:flex-row justify-between items-stretch gap-4">
                     <% adjacentCards.forEach((nav) => { %>
                         <% if (nav.item) { %>
-                            <a href="<%= nav.item.link %>" class="card bg-base-100 hover:bg-base-200 border border-base-content/10 p-5 rounded-xl no-underline transition-all duration-200 group flex flex-col justify-between <%= nav.isNext ? 'sm:text-right' : '' %>">
-                                <span class="text-xs font-semibold uppercase tracking-wider text-accent flex items-center gap-1.5 <%= nav.isNext ? 'sm:justify-end' : '' %> mb-2">
-                                    <% if (!nav.isNext) { %><%- include('icon.ejs', { name: 'back' }) %><% } %>
+                            <a href="<%= nav.item.link %>" class="w-full sm:w-80 card bg-base-100 hover:bg-base-200 border border-base-content/10 p-5 rounded-xl no-underline transition-all duration-200 group flex flex-col justify-between <%= nav.isRight ? 'sm:text-right' : '' %>">
+                                <span class="text-xs font-semibold uppercase tracking-wider text-accent flex items-center gap-1.5 <%= nav.isRight ? 'sm:justify-end' : '' %> mb-2">
+                                    <% if (!nav.isRight) { %><%- include('icon.ejs', { name: 'back' }) %><% } %>
                                     <%= nav.label %>
-                                    <% if (nav.isNext) { %><%- include('icon.ejs', { name: 'next' }) %><% } %>
+                                    <% if (nav.isRight) { %><%- include('icon.ejs', { name: 'next' }) %><% } %>
                                 </span>
                                 <span class="text-base font-bold text-base-content group-hover:text-primary transition-colors duration-200 line-clamp-2">
                                     <%= nav.item.title %>
                                 </span>
                                 <span class="text-xs text-base-content/60 mt-3"><%= nav.item.formattedDate %></span>
                             </a>
-                        <% } else if (!nav.isNext) { %>
+                        <% } else if (!nav.isRight) { %>
                             <div class="hidden sm:block"></div>
                         <% } %>
                     <% }) %>

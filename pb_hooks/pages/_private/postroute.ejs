@@ -1,0 +1,13 @@
+<script server>
+    const { handleSinglePostRoute } = require(`${__hooks}/pages/utils/blog.js`)
+    const reqObj = typeof request !== 'undefined' ? request : null
+    const { isListView, isCanonicalPost, singleBlogView } = handleSinglePostRoute(!!isClimbing, params, data, reqObj, api, redirect)
+</script>
+
+<% if (isListView) { %>
+    <%- include('blogcards.ejs', { isClimbing: !!isClimbing }) %>
+<% } else if (isCanonicalPost && singleBlogView) { %>
+    <%- include('blogpage.ejs', { isClimbing: !!isClimbing, singleBlog: singleBlogView.rawBlog, blogView: singleBlogView }) %>
+<% } else { %>
+    <%- include('pagenotfound.ejs') %>
+<% } %>

@@ -1,6 +1,12 @@
 (function (global) {
     'use strict';
 
+    const IMAGE_SIZES = globalThis.__IMAGE_SIZES__ || {
+        hero: '(max-width: 1024px) 100vw, 50vw',
+        grid: '(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 350px',
+        detail: '(max-width: 1024px) 100vw, 896px',
+    };
+
     function readJsonScript(id, fallback) {
         if (typeof document === 'undefined') return fallback;
         const el = document.getElementById(id);
@@ -26,7 +32,7 @@
         }
     }
 
-    function preloadImage(url, timeoutMs) {
+    function preloadImage(url, timeoutMs, srcset, sizes) {
         if (!url || typeof Image === 'undefined') return Promise.resolve();
         return new Promise((resolve) => {
             let settled = false;
@@ -52,6 +58,10 @@
                     clearTimeout(timer);
                     done();
                 };
+                if (srcset && sizes) {
+                    img.sizes = sizes;
+                    img.srcset = srcset;
+                }
                 img.src = url;
                 if (img.complete) finishDecode();
             } catch (_) {
@@ -187,12 +197,13 @@
                 const fromId = from && from.params && from.params.id ? String(from.params.id) : null;
                 const d = entry.data || {};
                 const candidates = [d.heroPost, ...(d.gridPosts || []), ...(entry.extraPosts || [])].filter(Boolean);
-                const matchingCard = fromId ? candidates.find((c) => c.id === fromId) : null;
-                const imgUrl = matchingCard
-                    ? (matchingCard === d.heroPost ? matchingCard.heroImageUrl : matchingCard.gridImageUrl)
-                    : (d.heroPost?.heroImageUrl || d.gridPosts?.[0]?.gridImageUrl);
+                const targetCard = matchingCard || d.heroPost || d.gridPosts?.[0];
+                const isHeroCard = targetCard && targetCard === d.heroPost;
+                const imgUrl = targetCard ? (isHeroCard ? targetCard.heroImageUrl : targetCard.gridImageUrl) : null;
+                const imgSrcset = targetCard?.imageSrcset || null;
+                const imgSizes = imgSrcset ? (isHeroCard ? IMAGE_SIZES.hero : IMAGE_SIZES.grid) : null;
                 if (imgUrl) {
-                    await preloadImage(imgUrl, 160);
+                    await preloadImage(imgUrl, 160, imgSrcset, imgSizes);
                 }
                 return null;
             }
@@ -223,7 +234,13 @@
                 };
 
                 if (entry.found && entry.data && entry.data.post && entry.data.post.imageUrl) {
-                    await preloadImage(entry.data.post.imageUrl, 200);
+                    const postSrcset = entry.data.post.imageSrcset || null;
+                    await preloadImage(
+                        entry.data.post.imageUrl,
+                        200,
+                        postSrcset,
+                        postSrcset ? IMAGE_SIZES.detail : null
+                    );
                 }
                 return null;
             }
@@ -244,6 +261,7 @@
     }
 
     global.BlogApi = {
+        IMAGE_SIZES,
         readJsonScript,
         isDesktop,
         safeDecodePath,

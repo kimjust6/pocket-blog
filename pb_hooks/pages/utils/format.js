@@ -1,5 +1,6 @@
 const {
     DEFAULT_BASE_URL,
+    resolvePostType,
     getPostTypeConfig,
 } = require("./constants.js");
 
@@ -166,10 +167,19 @@ function extractPreviewText(html) {
  * @param {boolean} isClimbing
  * @returns {{ wordCount: number, readMinutes: number, readingTime: string }}
  */
-function getReadingStats(record, isClimbing) {
+function getReadingStats(record, isClimbing, precomputedLeadText = null) {
     const { contentFields } = getPostTypeConfig(isClimbing);
-    const rawContent = contentFields.map((field) => record.getString(field) || "").join(" ");
-    const cleanFull = extractPreviewText(rawContent);
+    let cleanFull = "";
+    if (precomputedLeadText !== null) {
+        const extraFields = contentFields.slice(1);
+        const extraClean = extraFields.length
+            ? extractPreviewText(extraFields.map((field) => record.getString(field) || "").join(" "))
+            : "";
+        cleanFull = extraClean ? `${precomputedLeadText} ${extraClean}` : precomputedLeadText;
+    } else {
+        const rawContent = contentFields.map((field) => record.getString(field) || "").join(" ");
+        cleanFull = extractPreviewText(rawContent);
+    }
     const wordCount = cleanFull ? cleanFull.trim().split(/\s+/).filter(Boolean).length : 0;
     const readMinutes = Math.max(1, Math.ceil(wordCount / 200));
     return {
@@ -180,19 +190,47 @@ function getReadingStats(record, isClimbing) {
 }
 
 /**
+ * Safely convert a date value to an ISO-8601 string, returning `null` if invalid.
+ * @param {string|Date|number|null|undefined} rawDate
+ * @returns {string|null}
+ */
+function safeToIsoString(rawDate) {
+    if (!rawDate) return null;
+    const d = rawDate instanceof Date ? rawDate : new Date(rawDate);
+    return Number.isNaN(d.getTime()) ? null : d.toISOString();
+}
+
+/**
+ * Strip dangerous tags, inline event handlers, and unsafe URI schemes from post HTML.
+ * @param {string} html
+ * @returns {string}
+ */
+function sanitizeHtml(html) {
+    if (!html || typeof html !== "string") return "";
+    return html
+        .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "")
+        .replace(/<object\b[^>]*>[\s\S]*?<\/object>/gi, "")
+        .replace(/<embed\b[^>]*>/gi, "")
+        .replace(/<form\b[^>]*>[\s\S]*?<\/form>/gi, "")
+        .replace(/\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "")
+        .replace(/\b(href|src)\s*=\s*(?:"\s*(?:javascript|vbscript):[^"]*"|'\s*(?:javascript|vbscript):[^']*')/gi, '$1="#"');
+}
+
+/**
  * Rewrite YouTube embeds to youtube-nocookie with responsive aspect-ratio styles.
  * @param {string} s
  * @returns {string}
  */
 function toNoCookie(s) {
     if (!s || typeof s !== "string") return "";
-    return s
+    return sanitizeHtml(s)
         .replace(/https?:\/\/(www\.)?youtube\.com\/embed\//g, "https://www.youtube-nocookie.com/embed/")
         .replace(/<iframe([^>]*?)>/gi, (match, attrs) => {
             const isYT = /youtube(-nocookie)?\.com\/embed\//.test(match);
             if (!isYT) return match;
 
             let cleanAttrs = attrs.replace(/\s+sandbox="[^"]*"/gi, "");
+            cleanAttrs += ' sandbox="allow-scripts allow-same-origin allow-presentation allow-popups"';
 
             const wMatch = cleanAttrs.match(/\bwidth=["']?(\d+)/i);
             const hMatch = cleanAttrs.match(/\bheight=["']?(\d+)/i);
@@ -253,6 +291,32 @@ function toNoCookie(s) {
 }
 
 /**
+ * Extract raw tag/attribute strings from a blog post or climbing log record.
+ * @param {Object} record
+ * @param {boolean} itemIsClimbing
+ * @param {boolean} [includeLocation=false]
+ * @returns {string[]}
+ */
+function extractPostTags(record, itemIsClimbing, includeLocation = false) {
+    if (!record) return [];
+    if (itemIsClimbing) {
+        const fields = includeLocation
+            ? ["climbType", "grade", "style", "location"]
+            : ["climbType", "grade", "style"];
+        return fields
+            .map((f) => record.getString(f))
+            .map((v) => (v ? v.trim() : ""))
+            .filter(Boolean);
+    }
+    const blogTags = record.getString("tags");
+    if (!blogTags) return [];
+    return blogTags
+        .split(";")
+        .map((t) => t.trim())
+        .filter(Boolean);
+}
+
+/**
  * Extract structured tag/attribute badges from a blog post or climbing log record.
  * @param {Object} record
  * @param {boolean} itemIsClimbing
@@ -260,30 +324,13 @@ function toNoCookie(s) {
  * @returns {Array<{text: string, query: string, isLocation?: boolean}>}
  */
 function extractPostBadges(record, itemIsClimbing, includeLocation = false) {
-    const badges = [];
-    if (itemIsClimbing) {
-        ["climbType", "grade", "style"].forEach((field) => {
-            const val = record.getString(field);
-            if (val && val.trim()) {
-                badges.push({ text: val, query: val.trim() });
-            }
-        });
-        if (includeLocation) {
-            const location = record.getString("location");
-            if (location && location.trim()) {
-                badges.push({ text: location, query: location.trim(), isLocation: true });
-            }
+    const location = itemIsClimbing && includeLocation ? record.getString("location")?.trim() : "";
+    return extractPostTags(record, itemIsClimbing, includeLocation).map((tag) => {
+        if (location && tag === location) {
+            return { text: tag, query: tag, isLocation: true };
         }
-    } else {
-        const blogTags = record.getString("tags");
-        if (blogTags && blogTags.length > 0) {
-            blogTags.split(";").forEach((tag) => {
-                const t = tag.trim();
-                if (t) badges.push({ text: t, query: t });
-            });
-        }
-    }
-    return badges;
+        return { text: tag, query: tag };
+    });
 }
 
 /**
@@ -301,8 +348,57 @@ function resolvePostImage(record, itemIsClimbing, thumbSpec) {
     return itemIsClimbing ? "/background.webp" : record.getString("coverImageAlt") || null;
 }
 
+/**
+ * Build a responsive `srcset` string from PocketBase's registered thumbnail widths.
+ * @param {Object} record
+ * @returns {string|null}
+ */
+function resolvePostImageSrcset(record) {
+    const rawImg = getImageUrl(record);
+    if (!rawImg) return null;
+    return `${rawImg}?thumb=350x0 350w, ${rawImg}?thumb=800x0 800w, ${rawImg}?thumb=1000x0 1000w`;
+}
+
+/**
+ * Normalize a `blog_posts` or `climbing_posts` record into a uniform domain object (LSP).
+ * @param {Object} record
+ * @param {boolean|string} [typeOrBool]
+ * @returns {Object|null}
+ */
+function normalizePostRecord(record, typeOrBool) {
+    if (!record) return null;
+    const postType = resolvePostType(
+        typeOrBool !== undefined
+            ? typeOrBool
+            : record.collectionName === "climbing_posts" ||
+              record.collection?.name === "climbing_posts" ||
+              (typeof record.getString === "function" && !!record.getString("climbType"))
+    );
+    const isClimbing = postType === "climbing";
+    const title = record.getString("title") || "";
+    const dateRaw = getPostDateRaw(record, isClimbing);
+    const updatedRaw = record.getString("updated") || "";
+
+    return {
+        id: record.id,
+        postType,
+        isClimbing,
+        title,
+        slug: slugifyTitle(title),
+        dateRaw,
+        updatedRaw,
+        leadContent: record.getString(isClimbing ? "content" : "content1") || "",
+        secondaryContent: !isClimbing ? record.getString("content2") || "" : "",
+        coverImageAlt: record.getString("coverImageAlt") || title || null,
+        location: isClimbing ? record.getString("location") || null : null,
+        rawRecord: record,
+    };
+}
+
 module.exports = {
     formatDateTime,
+    safeToIsoString,
+    sanitizeHtml,
     getBaseUrl,
     getImageUrl,
     slugifyTitle,
@@ -313,6 +409,9 @@ module.exports = {
     extractPreviewText,
     getReadingStats,
     toNoCookie,
+    extractPostTags,
     extractPostBadges,
     resolvePostImage,
+    resolvePostImageSrcset,
+    normalizePostRecord,
 };

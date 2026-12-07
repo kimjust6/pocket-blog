@@ -5,11 +5,16 @@ const {
     getReadingStats,
     extractPostBadges,
     resolvePostImage,
+    resolvePostImageSrcset,
+    normalizePostRecord,
 } = require("../pb_hooks/pages/utils/format.js");
+const { getPostTypeConfig } = require("../pb_hooks/pages/utils/constants.js");
 const {
     formatPostViewModel,
     serializePostCard,
     prepareBlogPostsViewData,
+    prepareBlogSingleViewData,
+    buildLayoutContext,
 } = require("../pb_hooks/pages/utils/blog.js");
 const { applySinglePostMetadata } = require("../pb_hooks/pages/utils/seo.js");
 
@@ -31,6 +36,7 @@ describe("blog format & view-model helpers", () => {
         const stats = getReadingStats(blogRec, false);
         assert.equal(stats.wordCount, 500);
         assert.equal(stats.readingTime, "3 min read");
+        assert.deepEqual(getReadingStats(blogRec, false, words250), stats);
 
         const emptyClimb = makeRecord("c1", { content: "" }, "climbing_posts");
         assert.equal(getReadingStats(emptyClimb, true).readingTime, "1 min read");
@@ -62,6 +68,12 @@ describe("blog format & view-model helpers", () => {
 
         const climbNoCover = makeRecord("c1", {}, "climbing_posts");
         assert.equal(resolvePostImage(climbNoCover, true, "800x0"), "/background.webp");
+        assert.equal(resolvePostImageSrcset(climbNoCover), null);
+
+        const srcset = resolvePostImageSrcset(withCover);
+        assert.match(srcset, /350x0 350w/);
+        assert.match(srcset, /800x0 800w/);
+        assert.match(srcset, /1000x0 1000w/);
     });
 
     it("formats view models, strips rawRecord on serializePostCard, and splits homepage hero/grid", () => {
@@ -90,6 +102,11 @@ describe("blog format & view-model helpers", () => {
         const devMeta = [];
         prepareBlogPostsViewData({ items: [p1] }, false, false, {}, null, { metadata: devMeta });
         assert.equal(devMeta.find((m) => m.name === "og:title")?.content, "The Development Blog");
+
+        const page2Meta = [];
+        prepareBlogPostsViewData({ items: [p1] }, false, false, { page: "2" }, null, { metadata: page2Meta });
+        assert.equal(page2Meta.find((m) => m.name === "title")?.content, "The Dev Blog | Justin Kim - Page 2");
+        assert.match(page2Meta.find((m) => m.name === "og:url")?.content || "", /\/blog\/posts\?page=2$/);
     });
 
     it("applies single post metadata cleanly without duplicate article:tag entries", () => {
@@ -113,5 +130,62 @@ describe("blog format & view-model helpers", () => {
         assert.deepEqual(tags, ["Sport", "5.11a"]);
         const desc = metadata.find((m) => m.name === "description")?.content;
         assert.ok(desc.length <= 158 && desc.endsWith("..."));
+
+        const badDateRec = makeRecord("c10", { title: "Bad Date", content: "<p>Hi</p>", date: "not-a-date", updated: "bad" }, "climbing_posts");
+        assert.doesNotThrow(() => applySinglePostMetadata(badDateRec, true, []));
+    });
+
+    it("normalizes blog and climbing records uniformly and supports postType keys", () => {
+        assert.equal(getPostTypeConfig("climbing").collection, "climbing_posts");
+        assert.equal(getPostTypeConfig("blog").collection, "blog_posts");
+
+        const blogRec = makeRecord("b2", { title: "Typed Post", content1: "<p>One</p>", content2: "<p>Two</p>", manualPublishDate: "2026-12-01" });
+        const normBlog = normalizePostRecord(blogRec, "blog");
+        assert.equal(normBlog.postType, "blog");
+        assert.equal(normBlog.isClimbing, false);
+        assert.equal(normBlog.secondaryContent, "<p>Two</p>");
+
+        const climbRec = makeRecord("c2", { title: "Slab", content: "<p>Beta</p>", date: "2026-12-02", location: "Basecamp" }, "climbing_posts");
+        const normClimb = normalizePostRecord(climbRec, "climbing");
+        assert.equal(normClimb.postType, "climbing");
+        assert.equal(normClimb.isClimbing, true);
+        assert.equal(normClimb.location, "Basecamp");
+    });
+
+    it("supports dependency injection in prepareBlogSingleViewData without global $app", () => {
+        const rec = makeRecord("b99", { title: "Injected Post", content1: "<p>Hello</p>", manualPublishDate: "2026-12-01T10:00:00Z" });
+        const tracked = [];
+        const view = prepareBlogSingleViewData(
+            null,
+            false,
+            { id: "b99" },
+            { metadata: [] },
+            null,
+            {
+                getById: (id) => (id === "b99" ? rec : null),
+                getAdjacent: () => ({ prev: null, next: null }),
+                trackEvent: (name, params) => tracked.push({ name, params }),
+            }
+        );
+
+        assert.equal(view.id, "b99");
+        assert.equal(view.title, "Injected Post");
+        assert.equal(tracked.length, 1);
+        assert.equal(tracked[0].name, "view_item");
+    });
+
+    it("assembles layout context with LCP preload and appConfig", () => {
+        const ctx = buildLayoutContext({
+            siteName: "The Justin Blog",
+            metadata: [],
+            initialRouteData: {
+                type: "post-detail",
+                post: { imageUrl: "/img.webp?thumb=1000x0", imageSrcset: "/img.webp?thumb=350x0 350w" },
+            },
+        });
+        assert.equal(ctx.lcpPreload.href, "/img.webp?thumb=1000x0");
+        assert.equal(ctx.lcpPreload.sizes, "(max-width: 1024px) 100vw, 896px");
+        assert.equal(ctx.appConfig.heroCards.length, 2);
+        assert.equal(ctx.appConfig.staticPages.length, 3);
     });
 });
