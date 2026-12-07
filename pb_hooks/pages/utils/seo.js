@@ -302,7 +302,7 @@ function buildJsonLdGraph(data) {
             image: {
                 "@type": "ImageObject",
                 "@id": `${baseUrl}/#authorImage`,
-                url: `${baseUrl}/icon-192.png`,
+                url: `${baseUrl}/icons/icon-192.png`,
                 caption: data?.authorName || AUTHOR_NAME,
             },
             sameAs: (data?.socials || []).map((s) => s.url).filter(Boolean),

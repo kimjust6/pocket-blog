@@ -113,7 +113,8 @@ const getPaginatedRecords = ({
     }
 }
 
-const getPostById = (collection, id) => {
+const getPostById = (postTypeOrBool, id) => {
+    const { collection } = getPostTypeConfig(postTypeOrBool)
     return $app.findFirstRecordByFilter(
         collection,
         "id = {:id} && isDeleted = false",
@@ -121,7 +122,8 @@ const getPostById = (collection, id) => {
     )
 }
 
-const getPostsByTitlePrefix = (collection, sort, titlePrefix) => {
+const getPostsByTitlePrefix = (postTypeOrBool, titlePrefix) => {
+    const { collection, sort } = getPostTypeConfig(postTypeOrBool)
     return $app.findRecordsByFilter(
         collection,
         "title ~ {:titlePrefix} && isDeleted = false",
@@ -132,37 +134,16 @@ const getPostsByTitlePrefix = (collection, sort, titlePrefix) => {
     ) || []
 }
 
-const getAllPosts = (collection, sort) => {
+const getAllPosts = (postTypeOrBool, sortOverride = '') => {
+    const { collection, sort } = getPostTypeConfig(postTypeOrBool)
     return $app.findRecordsByFilter(
         collection,
         "isDeleted = false",
-        sort,
+        sortOverride || sort,
         0,
         0
     ) || []
 }
-
-/**
- * Get a single blog post by ID using server-side $app
- * @param {string} id - The blog post ID
- * @returns {Record} The blog post Record object (use .getString(), .get() to access fields)
- */
-const getBlogPostById = (id) => getPostById(POCKET_BLOGPOSTS, id)
-
-/**
- * Get a single climbing post by ID using server-side $app
- * @param {string} id - The climbing post ID
- * @returns {Record} The climbing post Record object
- */
-const getClimbingPostById = (id) => getPostById(POCKET_CLIMBING_POSTS, id)
-
-/**
- * Get blog posts by title prefix using server-side $app
- * @param {string} titlePrefix - The prefix of the title to search for
- * @returns {array} Array of blog post Record objects
- */
-const getBlogPostsByTitlePrefix = (titlePrefix) =>
-    getPostsByTitlePrefix(POCKET_BLOGPOSTS, "-manualPublishDate,-updated", titlePrefix)
 
 /**
  * Build matching PocketBase filter clauses and SQL COUNT conditions from a single field list,
@@ -246,13 +227,6 @@ function getPostsByType(postType, page = 1, perPage = 6, query = '', extraFilter
  */
 const getBlogPosts = (page = 1, perPage = 6, query = '') =>
     getPostsByType('blog', page, perPage, query)
-
-/**
- * Get all blog posts (for sitemap/RSS) using server-side $app
- * @param {string} sort - Sort order (e.g., "-updated", "-created")
- * @returns {array} Array of blog post Record objects
- */
-const getAllBlogPosts = (sort = "-updated") => getAllPosts(POCKET_BLOGPOSTS, sort)
 
 /**
  * Fetch only the most recently updated non-deleted blog post date (LIMIT 1) for sitemap-index.
@@ -421,30 +395,6 @@ function getClimbingLogs(page = 1, perPage = 6, query = '', climbType = '') {
     return getPostsByType('climbing', page, perPage, query, extraFilters)
 }
 
-/**
- * Get climbing logs by title prefix using server-side $app (for slugs)
- * @param {string} titlePrefix - The prefix of the title to search for
- * @returns {array} Array of climbing log Record objects
- */
-function getClimbingLogsByTitlePrefix(titlePrefix) {
-    return getPostsByTitlePrefix(POCKET_CLIMBING_POSTS, "-date,-created", titlePrefix)
-}
-
-/**
- * Get all climbing logs using server-side $app
- * @param {string} sort - Sort order (e.g., "-date", "-created")
- * @returns {array} Array of climbing log Record objects
- */
-function getAllClimbingLogs(sort = "-date") {
-    return getAllPosts(POCKET_CLIMBING_POSTS, sort)
-}
-
-/**
- * Get adjacent (previous older and next newer) post records relative to a post
- * @param {Record} currentRecord
- * @param {boolean} isClimbing
- * @returns {{ prev: Record|null, next: Record|null }}
- */
 function getAdjacentPosts(currentRecord, isClimbing = false) {
     if (!currentRecord) return { prev: null, next: null };
     const collection = isClimbing ? POCKET_CLIMBING_POSTS : POCKET_BLOGPOSTS;
@@ -476,17 +426,14 @@ function getAdjacentPosts(currentRecord, isClimbing = false) {
 }
 
 module.exports = {
-    getBlogPostById,
-    getClimbingPostById,
-    getBlogPostsByTitlePrefix,
+    getPostById,
+    getPostsByTitlePrefix,
+    getAllPosts,
     getBlogPosts,
-    getAllBlogPosts,
     getLatestBlogUpdateDate,
     getSitemapPosts,
     POCKET_BLOGPOSTS,
     getClimbingLogs,
-    getClimbingLogsByTitlePrefix,
-    getAllClimbingLogs,
     POCKET_CLIMBING_POSTS,
     isClimbingRecord,
     buildSearchFilter,

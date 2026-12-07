@@ -43,6 +43,7 @@ describe("middleware & route controllers", () => {
         assert.equal(ctx.theme, "nord");
         assert.equal(ctx.currentPath, "/blog/posts");
         assert.match(headers["Content-Security-Policy"], /frame-ancestors 'self'/);
+        assert.ok(!headers["Content-Security-Policy"].includes("'unsafe-eval'"));
         assert.equal(headers["Permissions-Policy"], "camera=(), microphone=(), geolocation=()");
         assert.equal(headers["Vary"], "Cookie");
     });

@@ -13,6 +13,7 @@ const {
     toNoCookie,
 } = require("../pb_hooks/pages/utils/format.js");
 const { sanitizeSearchTerm, trackGAEvent } = require("../pb_hooks/pages/utils/analytics.js");
+const { ICON_DEFS, renderIconSvg } = require("../pb_hooks/pages/utils/icons.js");
 const { applyStaticPageMetadata, buildJsonLdGraph } = require("../pb_hooks/pages/utils/seo.js");
 const { constantTimeEqual, decodeHttpBody, getHttpJson } = require("../pb_hooks/pages/utils/http.js");
 const { parseCsv, buildCollectionScheduleResponse } = require("../pb_hooks/pages/utils/collection.js");
@@ -90,6 +91,14 @@ describe("analytics & privacy helpers", () => {
         assert.equal(sent.events[0].name, "search");
         assert.equal(sent.events[0].params.anonymize_ip, true);
         assert.equal(sent.events[0].params.allow_google_signals, false);
+    });
+
+    it("renders shared SVG icons cleanly from ICON_DEFS", () => {
+        assert.ok(ICON_DEFS.sun && ICON_DEFS.moon);
+        const svg = renderIconSvg("sun", { svgId: "theme-icon-sun", iconClass: "h-5 w-5" });
+        assert.match(svg, /^<svg id="theme-icon-sun"/);
+        assert.match(svg, /class="h-5 w-5"/);
+        assert.equal(renderIconSvg("nonexistent"), "");
     });
 });
 
