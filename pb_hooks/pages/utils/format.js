@@ -43,7 +43,7 @@ function getBaseUrl() {
 }
 
 /**
- * Build the PocketBase file URL for a record's cover image, or `null`.
+ * Build the relative PocketBase file path for a record's cover image, or `null`.
  * @param {Object} blog
  * @returns {string|null}
  */
@@ -56,13 +56,13 @@ function getImageUrl(blog) {
         const id = blog.id;
 
         if (coverImage && collectionId && id) {
-            return `${getBaseUrl()}/api/files/${collectionId}/${id}/${coverImage}`;
+            return `/api/files/${collectionId}/${id}/${coverImage}`;
         }
         return null;
     }
 
     if (blog.coverImage && blog.collectionId && blog.id) {
-        return `${getBaseUrl()}/api/files/${blog.collectionId}/${blog.id}/${blog.coverImage}`;
+        return `/api/files/${blog.collectionId}/${blog.id}/${blog.coverImage}`;
     }
     return null;
 }

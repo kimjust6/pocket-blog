@@ -64,14 +64,14 @@ describe("blog format & view-model helpers", () => {
 
     it("resolves post images with thumb spec or fallbacks", () => {
         const withCover = makeRecord("b1", { coverImage: "hero.webp" });
-        assert.match(resolvePostImage(withCover, false, "350x0"), /\/api\/files\/col_1\/b1\/hero\.webp\?thumb=350x0$/);
+        assert.equal(resolvePostImage(withCover, false, "350x0"), "/api/files/col_1/b1/hero.webp?thumb=350x0");
 
         const climbNoCover = makeRecord("c1", {}, "climbing_posts");
         assert.equal(resolvePostImage(climbNoCover, true, "800x0"), "/background.webp");
         assert.equal(resolvePostImageSrcset(climbNoCover), null);
 
         const srcset = resolvePostImageSrcset(withCover);
-        assert.match(srcset, /350x0 350w/);
+        assert.match(srcset, /^\/api\/files\/col_1\/b1\/hero\.webp\?thumb=350x0 350w/);
         assert.match(srcset, /800x0 800w/);
         assert.match(srcset, /1000x0 1000w/);
     });
@@ -187,5 +187,6 @@ describe("blog format & view-model helpers", () => {
         assert.equal(ctx.lcpPreload.sizes, "(max-width: 1024px) 100vw, 896px");
         assert.equal(ctx.appConfig.heroCards.length, 2);
         assert.equal(ctx.appConfig.staticPages.length, 3);
+        assert.ok(ctx.appConfig.baseUrl);
     });
 });

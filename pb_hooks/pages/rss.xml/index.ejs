@@ -74,7 +74,8 @@
     const preview = extractPreviewText(rawContent)
     const postDesc = preview.substring(0, 300) + (preview.length > 300 ? '...' : '')
     const fullContent = toNoCookie(rawContent)
-    const imgUrl = getImageUrl(post)
+    const rawImgUrl = getImageUrl(post)
+    const imgUrl = rawImgUrl ? `${baseUrl}${rawImgUrl}` : null
 
     const tags = isClimbing
       ? ['Climbing', post.getString('climbType')].filter(Boolean)

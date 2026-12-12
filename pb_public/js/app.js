@@ -517,6 +517,10 @@
                     { immediate: true }
                 );
 
+                function onImageError(e) {
+                    if (global.__imgFallback) global.__imgFallback(e?.target);
+                }
+
                 return {
                     siteName: injectedConfig.siteName || DEFAULT_SITE_NAME,
                     detailSizes: IMAGE_SIZES.detail,
@@ -526,6 +530,7 @@
                     notFound,
                     loadPost,
                     goBack,
+                    onImageError,
                 };
             },
             template: `
@@ -540,6 +545,7 @@
                         <img v-if="post.imageUrl" :src="post.imageUrl"
                             :srcset="post.imageSrcset || null"
                             :sizes="post.imageSrcset ? detailSizes : null"
+                            @error="onImageError"
                             class="rounded-xl shadow-lg w-full h-auto max-h-96 2xl:max-h-[30rem] object-cover m-0 mb-6 blog-image-transition"
                             :style="'--blog-image-id: blog-image-' + post.id + '; aspect-ratio: 16/9;'"
                             :alt="post.coverImageAlt || post.title" width="896" height="504" fetchpriority="high" decoding="async" />

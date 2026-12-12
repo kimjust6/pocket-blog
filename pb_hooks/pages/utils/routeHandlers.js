@@ -152,6 +152,7 @@ function buildLayoutContext(data = {}) {
         jsonLd: buildJsonLdGraph(data),
         lcpPreload: getLcpPreload(data?.initialRouteData),
         appConfig: {
+            baseUrl: data.baseUrl || getBaseUrl(),
             siteName: data.siteName,
             currentYear: new Date().getFullYear(),
             navigation: data.navigation || [],

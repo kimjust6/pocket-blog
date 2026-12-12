@@ -121,7 +121,10 @@
                 const path = itemIsClimbing ? '/climbing' : '/blog/posts';
                 router.push({ path, query: { query } });
             }
-            return { trackPostClick, navigateToQuery, gridSizes: IMAGE_SIZES.grid };
+            function onImageError(e) {
+                if (global.__imgFallback) global.__imgFallback(e?.target);
+            }
+            return { trackPostClick, navigateToQuery, onImageError, gridSizes: IMAGE_SIZES.grid };
         },
         template: `
             <router-link :to="blog.link" class="no-underline group" @click="trackPostClick(blog)">
@@ -132,6 +135,7 @@
                             :srcset="blog.imageSrcset || null"
                             :sizes="blog.imageSrcset ? gridSizes : null"
                             :alt="blog.title"
+                            @error="onImageError"
                             class="w-full h-auto md:h-48 object-cover blog-image-transition rounded-t-lg"
                             :style="'--blog-image-id: blog-image-' + blog.id"
                             width="350" height="192" decoding="async"
@@ -625,7 +629,10 @@
             post: { type: Object, required: true },
         },
         setup() {
-            return { trackPostClick, heroSizes: IMAGE_SIZES.hero };
+            function onImageError(e) {
+                if (global.__imgFallback) global.__imgFallback(e?.target);
+            }
+            return { trackPostClick, onImageError, heroSizes: IMAGE_SIZES.hero };
         },
         template: `
             <div class="mb-24">
@@ -640,6 +647,7 @@
                                 :srcset="post.imageSrcset || null"
                                 :sizes="post.imageSrcset ? heroSizes : null"
                                 :alt="post.title"
+                                @error="onImageError"
                                 class="w-full h-full object-cover blog-image-transition rounded-t-lg lg:rounded-t-none lg:rounded-l-lg"
                                 :style="'--blog-image-id: blog-image-' + post.id + '; anchor-name: --blog-image'"
                                 width="610" height="407" fetchpriority="high" decoding="async" />

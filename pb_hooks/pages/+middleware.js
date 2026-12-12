@@ -33,6 +33,8 @@ module.exports = function (api) {
         }
     } catch (_) {}
 
+    const baseUrl = getBaseUrl();
+
     try {
         if (api.response?.header) {
             api.response.header('Cache-Control', 'no-cache, private, must-revalidate');
@@ -45,7 +47,7 @@ module.exports = function (api) {
                     "script-src 'self' 'unsafe-inline' https://*.youtube.com https://youtube.com https://*.ytimg.com https://www.googletagmanager.com https://www.google.com https://cdnjs.cloudflare.com",
                     "frame-src 'self' https://*.youtube.com https://youtube.com https://*.youtube-nocookie.com",
                     "frame-ancestors 'self'",
-                    "img-src 'self' data: blob: https://*.ytimg.com https://*.youtube.com https://*.ggpht.com https://www.google.com https://www.googletagmanager.com",
+                    `img-src 'self' data: blob: ${baseUrl} https://*.ytimg.com https://*.youtube.com https://*.ggpht.com https://www.google.com https://www.googletagmanager.com`,
                     "connect-src 'self' https://*.youtube.com https://youtubei.googleapis.com https://yt3.ggpht.com https://www.google-analytics.com https://www.googletagmanager.com",
                     "media-src 'self' blob: https://*.youtube.com https://*.googlevideo.com",
                     "style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com",
@@ -56,7 +58,6 @@ module.exports = function (api) {
         }
     } catch (_) {}
 
-    const baseUrl = getBaseUrl();
     const pageUrl = pathname === '/' ? `${baseUrl}/` : `${baseUrl}${pathname}`;
     const defaultOgImage = `${baseUrl}/og-image.png`;
 

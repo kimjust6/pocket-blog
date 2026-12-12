@@ -79,6 +79,40 @@
         </script>
         <% } %>
         <script id="app-config-data" type="application/json"><%- JSON.stringify(appConfig).replace(/</g, '\\u003c') %></script>
+        <script>
+            (function () {
+                var cfgEl = document.getElementById('app-config-data');
+                var baseUrl = '';
+                try {
+                    baseUrl = (cfgEl && JSON.parse(cfgEl.textContent || '{}').baseUrl) || '';
+                } catch (_) {}
+                baseUrl = String(baseUrl).replace(/\/+$/, '');
+                window.__imgFallback = function (img) {
+                    if (!img || !baseUrl) return;
+                    if (window.location.origin === baseUrl) return;
+                    var rawSrc = img.getAttribute('src') || '';
+                    if (!rawSrc.startsWith('/') || img.dataset.baseFallbackApplied === rawSrc) return;
+                    img.dataset.baseFallbackApplied = rawSrc;
+                    var rawSrcset = img.getAttribute('srcset') || '';
+                    if (rawSrcset) {
+                        var nextSrcset = rawSrcset
+                            .split(',')
+                            .map(function (entry) {
+                                var trimmed = entry.trim();
+                                if (!trimmed) return trimmed;
+                                var parts = trimmed.split(/\s+/);
+                                if (parts[0] && parts[0].startsWith('/')) {
+                                    parts[0] = baseUrl + parts[0];
+                                }
+                                return parts.join(' ');
+                            })
+                            .join(', ');
+                        img.setAttribute('srcset', nextSrcset);
+                    }
+                    img.setAttribute('src', baseUrl + rawSrc);
+                };
+            })();
+        </script>
         <% if (typeof data !== 'undefined' && data.initialRouteData) { %>
         <script id="initial-route-data" type="application/json"><%- JSON.stringify(data.initialRouteData).replace(/</g, '\\u003c') %></script>
         <% } %>

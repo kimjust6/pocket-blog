@@ -150,7 +150,7 @@ function applySinglePostMetadata(singleBlog, isClimbing, metadata) {
     setOrUpdateMeta(metadata, "og:locale", "en_CA");
 
     const rawImgUrl = getImageUrl(singleBlog);
-    const ogImageUrl = rawImgUrl ? `${rawImgUrl}?thumb=1200x630` : `${baseUrl}/og-image.png`;
+    const ogImageUrl = rawImgUrl ? `${baseUrl}${rawImgUrl}?thumb=1200x630` : `${baseUrl}/og-image.png`;
     const coverAlt = singleBlog.getString("coverImageAlt") || postTitle || "Blog post cover image";
     const mimeType = ogImageUrl.includes(".webp")
         ? "image/webp"

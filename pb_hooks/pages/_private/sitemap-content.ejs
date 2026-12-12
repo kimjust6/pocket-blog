@@ -59,7 +59,8 @@
   const xmlBlogposts = postsBlog
     .filter((post) => post && post.id)
     .map((post) => {
-      const imgUrl = getImageUrl(post)
+      const rawImgUrl = getImageUrl(post)
+      const imgUrl = rawImgUrl ? `${siteBaseUrl}${rawImgUrl}` : null
       const postTitle = post.getString('title') || 'Untitled'
       const coverAlt = post.getString('coverImageAlt') || postTitle
       return renderUrl({
@@ -75,7 +76,8 @@
   const xmlClimbingposts = postsClimb
     .filter((post) => post && post.id)
     .map((post) => {
-      const imgUrl = getImageUrl(post)
+      const rawImgUrl = getImageUrl(post)
+      const imgUrl = rawImgUrl ? `${siteBaseUrl}${rawImgUrl}` : null
       const postTitle = post.getString('title') || 'Untitled'
       return renderUrl({
         loc: `${siteBaseUrl}${getPostUrl(post.id, postTitle, true)}`,
