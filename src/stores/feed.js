@@ -101,7 +101,7 @@ export const useFeedStore = defineStore('feed', () => {
         const imgSrcset = targetCard?.imageSrcset || null;
         const imgSizes = imgSrcset ? (isHeroCard ? IMAGE_SIZES.hero : IMAGE_SIZES.grid) : null;
         if (imgUrl) {
-            await preloadImage(imgUrl, 160, imgSrcset, imgSizes);
+            preloadImage(imgUrl, 160, imgSrcset, imgSizes);
         }
         return null;
     }

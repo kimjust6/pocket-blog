@@ -13,9 +13,11 @@
   } = require(`${__hooks}/pages/utils/format.js`)
   const { getAllPosts } = require(`${__hooks}/pages/utils/pocket.js`)
 
+  const RSS_ITEM_LIMIT = 50
+
   let devPosts = []
   try {
-    devPosts = (getAllPosts("blog", "-manualPublishDate,-updated") || []).map(p => ({
+    devPosts = (getAllPosts("blog", "-manualPublishDate,-updated", RSS_ITEM_LIMIT) || []).map(p => ({
       record: p,
       isClimbing: false,
       date: new Date(getPostDateRaw(p, false) || Date.now()),
@@ -26,7 +28,7 @@
 
   let climbingPosts = []
   try {
-    climbingPosts = (getAllPosts("climbing", "-date") || []).map(p => ({
+    climbingPosts = (getAllPosts("climbing", "-date", RSS_ITEM_LIMIT) || []).map(p => ({
       record: p,
       isClimbing: true,
       date: new Date(getPostDateRaw(p, true) || Date.now()),
@@ -35,7 +37,9 @@
     console.error("Error loading climbing posts for RSS:", err)
   }
 
-  const allPosts = [...devPosts, ...climbingPosts].sort((a, b) => b.date.getTime() - a.date.getTime())
+  const allPosts = [...devPosts, ...climbingPosts]
+    .sort((a, b) => b.date.getTime() - a.date.getTime())
+    .slice(0, RSS_ITEM_LIMIT)
   const baseUrl = getBaseUrl()
 
   const topicParam = String(params?.topic || params?.section || '').toLowerCase()

@@ -68,7 +68,7 @@ export const usePostStore = defineStore('post', () => {
 
         if (entry.found && entry.data?.post?.imageUrl) {
             const postSrcset = entry.data.post.imageSrcset || null;
-            await preloadImage(
+            preloadImage(
                 entry.data.post.imageUrl,
                 200,
                 postSrcset,

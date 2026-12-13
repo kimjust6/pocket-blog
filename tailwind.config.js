@@ -57,31 +57,6 @@ export default {
                     'error': '#d46b6b',
                     'error-content': '#200808',
                 },
-            },
-            {
-                // "Mint Garden" green pastel light theme
-                mintGarden: {
-                    'primary': '#3D8B5E',           // deep sage green
-                    'primary-content': '#ffffff',
-                    'secondary': '#8BC4A8',          // soft medium mint
-                    'secondary-content': '#ffffff',
-                    'accent': '#D4A85C',             // warm gold (earthy complement)
-                    'accent-content': '#ffffff',
-                    'neutral': '#2d4a36',
-                    'neutral-content': '#ffffff',
-                    'base-100': '#E2F2E7',           // fresh mint pastel — page bg
-                    'base-200': '#C4E5CE',           // medium mint
-                    'base-300': '#9ACCA4',           // deeper sage mint — cards, navbar, footer
-                    'base-content': '#163824',       // dark forest green
-                    'info': '#8BC4A8',
-                    'info-content': '#ffffff',
-                    'success': '#3D8B5E',
-                    'success-content': '#ffffff',
-                    'warning': '#D4A85C',
-                    'warning-content': '#ffffff',
-                    'error': '#c05c5c',
-                    'error-content': '#ffffff',
-                },
             }
         ],
         darkTheme: 'dark',

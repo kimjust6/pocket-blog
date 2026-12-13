@@ -1,5 +1,5 @@
 // Justin Blog Service Worker - Static Asset & Image Caching Only (HTML/Theme is never cached)
-const CACHE_VERSION = 'v14';
+const CACHE_VERSION = 'v15';
 const STATIC_CACHE = `justin-static-${CACHE_VERSION}`;
 const IMAGES_CACHE = `justin-images-${CACHE_VERSION}`;
 
@@ -64,7 +64,24 @@ self.addEventListener('fetch', (event) => {
         return;
     }
 
-    // 1. Mutable Static Assets (CSS, JS) -> Stale-While-Revalidate so deploys update cleanly
+    // 1. Immutable Hashed Vite Bundles (/assets/assets/*.js|css) -> Cache-First
+    if (url.pathname.startsWith('/assets/assets/') && (url.pathname.endsWith('.css') || url.pathname.endsWith('.js'))) {
+        event.respondWith(
+            caches.match(request).then((cached) => {
+                if (cached) return cached;
+                return fetch(request).then((networkResponse) => {
+                    if (networkResponse && networkResponse.status === 200) {
+                        const responseClone = networkResponse.clone();
+                        caches.open(STATIC_CACHE).then((cache) => cache.put(request, responseClone));
+                    }
+                    return networkResponse;
+                });
+            })
+        );
+        return;
+    }
+
+    // 2. Mutable Static Assets (non-hashed CSS, JS) -> Stale-While-Revalidate so deploys update cleanly
     if (url.pathname.endsWith('.css') || url.pathname.endsWith('.js')) {
         event.respondWith(
             caches.open(STATIC_CACHE).then((cache) => {

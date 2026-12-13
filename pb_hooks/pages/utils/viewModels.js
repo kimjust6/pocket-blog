@@ -175,15 +175,22 @@ function prepareBlogSingleViewData(singleBlog, isClimbing, params = {}, data = {
         return null;
     }
 
+    const normalized = normalizePostRecord(singleBlog, !!isClimbing);
+    const previewText = extractPreviewText(normalized.leadContent);
+    const { wordCount, readMinutes, readingTime } = getReadingStats(singleBlog, isClimbing, previewText);
+
     if (data?.metadata) {
         try {
-            applySinglePostMetadata(singleBlog, isClimbing, data.metadata);
+            applySinglePostMetadata(singleBlog, isClimbing, data.metadata, {
+                wordCount,
+                readMinutes,
+                previewText,
+            });
         } catch (err) {
             console.error("Error preparing single blog view metadata: ", err);
         }
     }
 
-    const normalized = normalizePostRecord(singleBlog, !!isClimbing);
     if (!options?.skipAnalytics) {
         trackEvent(
             "view_item",
@@ -212,7 +219,6 @@ function prepareBlogSingleViewData(singleBlog, isClimbing, params = {}, data = {
     const coverImageAlt = normalized.coverImageAlt;
     const dateIso = safeToIsoString(normalized.dateRaw);
     const updatedIso = safeToIsoString(normalized.updatedRaw);
-    const { wordCount, readingTime } = getReadingStats(singleBlog, isClimbing);
 
     const adjacent = findAdjacent(singleBlog, isClimbing);
     const formatAdjacent = (p) => {
