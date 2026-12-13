@@ -115,9 +115,6 @@ function applyPayload(data, snapshot) {
     }
 
     nextTick(() => {
-        if (!isHomepage.value && searchBarRef.value && isDesktop() && !isInputFocused) {
-            searchBarRef.value.focusInput({ preventScroll: true });
-        }
         setupObserver();
     });
 }

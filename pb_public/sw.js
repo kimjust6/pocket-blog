@@ -1,7 +1,19 @@
 // Justin Blog Service Worker - Static Asset & Image Caching Only (HTML/Theme is never cached)
-const CACHE_VERSION = 'v15';
+const CACHE_VERSION = 'v16';
 const STATIC_CACHE = `justin-static-${CACHE_VERSION}`;
 const IMAGES_CACHE = `justin-images-${CACHE_VERSION}`;
+const MAX_IMAGE_CACHE_ENTRIES = 100;
+
+function trimCache(cacheName, maxEntries) {
+    caches.open(cacheName).then((cache) => {
+        cache.keys().then((keys) => {
+            if (keys.length > maxEntries) {
+                const excess = keys.slice(0, keys.length - maxEntries);
+                Promise.all(excess.map((key) => cache.delete(key))).catch(() => {});
+            }
+        });
+    }).catch(() => {});
+}
 
 const PRECACHE_ASSETS = [
     '/site.webmanifest',
@@ -137,7 +149,9 @@ self.addEventListener('fetch', (event) => {
                 return fetch(request).then((networkResponse) => {
                     if (networkResponse && networkResponse.status === 200) {
                         const responseClone = networkResponse.clone();
-                        caches.open(IMAGES_CACHE).then((cache) => cache.put(request, responseClone));
+                        caches.open(IMAGES_CACHE).then((cache) => {
+                            cache.put(request, responseClone).then(() => trimCache(IMAGES_CACHE, MAX_IMAGE_CACHE_ENTRIES));
+                        });
                     }
                     return networkResponse;
                 });

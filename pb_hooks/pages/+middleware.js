@@ -46,8 +46,10 @@ module.exports = function (api) {
 
     try {
         if (api.response?.header) {
-            api.response.header('Cache-Control', 'no-cache, private, must-revalidate');
-            api.response.header('Vary', 'Cookie');
+            if (!pathname.startsWith('/api/')) {
+                api.response.header('Cache-Control', 'no-cache, private, must-revalidate');
+                api.response.header('Vary', 'Cookie');
+            }
             api.response.header('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
             api.response.header(
                 'Content-Security-Policy',

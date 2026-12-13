@@ -231,23 +231,30 @@ const getBlogPosts = (page = 1, perPage = 6, query = '', maxPerPage = 50) =>
     getPostsByType('blog', page, perPage, query, [], maxPerPage)
 
 /**
- * Fetch only the most recently updated non-deleted blog post date (LIMIT 1) for sitemap-index.
+ * Fetch only the most recently updated non-deleted post date (LIMIT 1 across blog and climbing) for sitemap-index.
  * @returns {string|null}
  */
 function getLatestBlogUpdateDate() {
-    try {
-        const rows = $app.findRecordsByFilter(
-            POCKET_BLOGPOSTS,
-            "isDeleted = false",
-            "-updated,-created",
-            1,
-            0
-        )
-        if (rows && rows.length > 0) {
-            return rows[0].getString("updated") || rows[0].getString("created") || null
-        }
-    } catch (_) {}
-    return null
+    let latest = null
+    const candidates = [POCKET_BLOGPOSTS, POCKET_CLIMBING_POSTS]
+    for (const collection of candidates) {
+        try {
+            const rows = $app.findRecordsByFilter(
+                collection,
+                "isDeleted = false",
+                "-updated,-created",
+                1,
+                0
+            )
+            if (rows && rows.length > 0) {
+                const candidateDate = rows[0].getString("updated") || rows[0].getString("created") || null
+                if (candidateDate && (!latest || new Date(candidateDate) > new Date(latest))) {
+                    latest = candidateDate
+                }
+            }
+        } catch (_) {}
+    }
+    return latest
 }
 
 /**
