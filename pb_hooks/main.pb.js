@@ -115,6 +115,7 @@ routerAdd("POST", "/clippy/zendesk", (e) => {
         saveZendeskRecord(data);
     } catch (err) {
         $app.logger().error("Error saving Zendesk record", "error", err);
+        return e.json(500, { message: "Failed to persist webhook" });
     }
 
     return e.json(202, { status: "accepted" });

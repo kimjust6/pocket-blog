@@ -20,6 +20,7 @@
 
 # production
 # build artifacts
+/pb_public/assets
 /pb_public/js/app.bundle.min.js
 /pb_public/js/vue.runtime.global.prod.js
 /build

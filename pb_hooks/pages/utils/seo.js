@@ -114,7 +114,7 @@ function applyStaticPageMetadata(metadata, pageType) {
  * @param {boolean} isClimbing
  * @param {Array<Object>} metadata
  */
-function applySinglePostMetadata(singleBlog, isClimbing, metadata) {
+function applySinglePostMetadata(singleBlog, isClimbing, metadata, precomputed = null) {
     const postTitle = singleBlog.getString("title") || "";
     const baseUrl = getBaseUrl();
     const canonicalUrl = `${baseUrl}${getPostUrl(singleBlog.id, postTitle, isClimbing)}`;
@@ -123,7 +123,10 @@ function applySinglePostMetadata(singleBlog, isClimbing, metadata) {
     setOrUpdateMeta(metadata, "title", pageTitle);
     setMetaFields(metadata, ["og:title", "twitter:title"], postTitle);
 
-    const { wordCount, readMinutes } = getReadingStats(singleBlog, isClimbing);
+    const { wordCount, readMinutes } =
+        precomputed && typeof precomputed.wordCount === "number" && typeof precomputed.readMinutes === "number"
+            ? precomputed
+            : getReadingStats(singleBlog, isClimbing);
     if (wordCount > 0) {
         setOrUpdateMeta(metadata, "article:word_count", String(wordCount));
         setOrUpdateMeta(metadata, "article:reading_time", `PT${readMinutes}M`);
@@ -131,8 +134,10 @@ function applySinglePostMetadata(singleBlog, isClimbing, metadata) {
         setOrUpdateMeta(metadata, "twitter:data1", `${readMinutes} min read`);
     }
 
-    const rawLeadContent = singleBlog.getString(isClimbing ? "content" : "content1") || "";
-    let metaDescription = extractPreviewText(rawLeadContent);
+    let metaDescription =
+        precomputed && typeof precomputed.previewText === "string"
+            ? precomputed.previewText
+            : extractPreviewText(singleBlog.getString(isClimbing ? "content" : "content1") || "");
     if (metaDescription.length > 155) {
         metaDescription = metaDescription.slice(0, 155).replace(/\s+\S*$/, "") + "...";
     }

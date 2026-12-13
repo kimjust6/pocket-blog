@@ -21,17 +21,27 @@ function formatDateTime(date) {
     return `${month} ${day}, ${year}`;
 }
 
+const BASE_URL_TTL_MS = 60 * 1000;
+let cachedBaseUrl = null;
+let cachedBaseUrlTs = 0;
+
 /**
- * Resolve the canonical site base URL from PocketBase settings or fallback constant.
+ * Resolve the canonical site base URL from PocketBase settings or fallback constant (with 60s TTL cache).
  * @returns {string}
  */
 function getBaseUrl() {
+    const now = Date.now();
+    if (cachedBaseUrl && now - cachedBaseUrlTs < BASE_URL_TTL_MS) {
+        return cachedBaseUrl;
+    }
     try {
         if (typeof $app !== "undefined" && $app?.settings) {
             const meta = $app.settings()?.meta;
             const appUrl = meta?.appURL || meta?.appUrl;
             if (appUrl) {
-                return appUrl.replace(/\/+$/, "");
+                cachedBaseUrl = appUrl.replace(/\/+$/, "");
+                cachedBaseUrlTs = now;
+                return cachedBaseUrl;
             }
         }
     } catch (err) {

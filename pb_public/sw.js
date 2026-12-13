@@ -1,10 +1,21 @@
 // Justin Blog Service Worker - Static Asset & Image Caching Only (HTML/Theme is never cached)
-const CACHE_VERSION = 'v13';
+const CACHE_VERSION = 'v16';
 const STATIC_CACHE = `justin-static-${CACHE_VERSION}`;
 const IMAGES_CACHE = `justin-images-${CACHE_VERSION}`;
+const MAX_IMAGE_CACHE_ENTRIES = 100;
+
+function trimCache(cacheName, maxEntries) {
+    caches.open(cacheName).then((cache) => {
+        cache.keys().then((keys) => {
+            if (keys.length > maxEntries) {
+                const excess = keys.slice(0, keys.length - maxEntries);
+                Promise.all(excess.map((key) => cache.delete(key))).catch(() => {});
+            }
+        });
+    }).catch(() => {});
+}
 
 const PRECACHE_ASSETS = [
-    '/app.css',
     '/site.webmanifest',
     '/icons/favicon.svg',
     '/icons/favicon-32x32.png',
@@ -65,7 +76,24 @@ self.addEventListener('fetch', (event) => {
         return;
     }
 
-    // 1. Mutable Static Assets (CSS, JS) -> Stale-While-Revalidate so deploys update cleanly
+    // 1. Immutable Hashed Vite Bundles (/assets/assets/*.js|css) -> Cache-First
+    if (url.pathname.startsWith('/assets/assets/') && (url.pathname.endsWith('.css') || url.pathname.endsWith('.js'))) {
+        event.respondWith(
+            caches.match(request).then((cached) => {
+                if (cached) return cached;
+                return fetch(request).then((networkResponse) => {
+                    if (networkResponse && networkResponse.status === 200) {
+                        const responseClone = networkResponse.clone();
+                        caches.open(STATIC_CACHE).then((cache) => cache.put(request, responseClone));
+                    }
+                    return networkResponse;
+                });
+            })
+        );
+        return;
+    }
+
+    // 2. Mutable Static Assets (non-hashed CSS, JS) -> Stale-While-Revalidate so deploys update cleanly
     if (url.pathname.endsWith('.css') || url.pathname.endsWith('.js')) {
         event.respondWith(
             caches.open(STATIC_CACHE).then((cache) => {
@@ -121,7 +149,9 @@ self.addEventListener('fetch', (event) => {
                 return fetch(request).then((networkResponse) => {
                     if (networkResponse && networkResponse.status === 200) {
                         const responseClone = networkResponse.clone();
-                        caches.open(IMAGES_CACHE).then((cache) => cache.put(request, responseClone));
+                        caches.open(IMAGES_CACHE).then((cache) => {
+                            cache.put(request, responseClone).then(() => trimCache(IMAGES_CACHE, MAX_IMAGE_CACHE_ENTRIES));
+                        });
                     }
                     return networkResponse;
                 });

@@ -38,22 +38,30 @@ module.exports = function (api) {
 
     const baseUrl = getBaseUrl();
 
+    const isViteDev =
+        (typeof process !== 'undefined' && process?.env?.VITE_DEV === 'true') ||
+        (typeof $os !== 'undefined' && typeof $os.getenv === 'function' && $os.getenv('VITE_DEV') === 'true');
+    const devOrigin = isViteDev ? ' http://localhost:5173' : '';
+    const devWs = isViteDev ? ' ws://localhost:5173' : '';
+
     try {
         if (api.response?.header) {
-            api.response.header('Cache-Control', 'no-cache, private, must-revalidate');
-            api.response.header('Vary', 'Cookie');
+            if (!pathname.startsWith('/api/')) {
+                api.response.header('Cache-Control', 'no-cache, private, must-revalidate');
+                api.response.header('Vary', 'Cookie');
+            }
             api.response.header('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
             api.response.header(
                 'Content-Security-Policy',
                 [
                     "default-src 'self'",
-                    "script-src 'self' 'unsafe-inline' https://*.youtube.com https://youtube.com https://*.ytimg.com https://www.googletagmanager.com https://www.google.com https://cdnjs.cloudflare.com",
+                    `script-src 'self' 'unsafe-inline'${devOrigin} https://*.youtube.com https://youtube.com https://*.ytimg.com https://www.googletagmanager.com https://www.google.com https://cdnjs.cloudflare.com`,
                     "frame-src 'self' https://*.youtube.com https://youtube.com https://*.youtube-nocookie.com",
                     "frame-ancestors 'self'",
                     `img-src 'self' data: blob: ${baseUrl} https://*.ytimg.com https://*.youtube.com https://*.ggpht.com https://www.google.com https://www.googletagmanager.com`,
-                    "connect-src 'self' https://*.youtube.com https://youtubei.googleapis.com https://yt3.ggpht.com https://www.google-analytics.com https://www.googletagmanager.com",
+                    `connect-src 'self'${devOrigin}${devWs} https://*.youtube.com https://youtubei.googleapis.com https://yt3.ggpht.com https://www.google-analytics.com https://www.googletagmanager.com`,
                     "media-src 'self' blob: https://*.youtube.com https://*.googlevideo.com",
-                    "style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com",
+                    `style-src 'self' 'unsafe-inline'${devOrigin} https://cdnjs.cloudflare.com`,
                     "font-src 'self' data: https://cdnjs.cloudflare.com",
                     "worker-src 'self' blob:",
                     "object-src 'none'",

@@ -135,13 +135,13 @@ const getPostsByTitlePrefix = (postTypeOrBool, titlePrefix) => {
     ) || []
 }
 
-const getAllPosts = (postTypeOrBool, sortOverride = '') => {
+const getAllPosts = (postTypeOrBool, sortOverride = '', limit = 0) => {
     const { collection, sort } = getPostTypeConfig(postTypeOrBool)
     return $app.findRecordsByFilter(
         collection,
         "isDeleted = false",
         sortOverride || sort,
-        0,
+        limit,
         0
     ) || []
 }
@@ -231,23 +231,30 @@ const getBlogPosts = (page = 1, perPage = 6, query = '', maxPerPage = 50) =>
     getPostsByType('blog', page, perPage, query, [], maxPerPage)
 
 /**
- * Fetch only the most recently updated non-deleted blog post date (LIMIT 1) for sitemap-index.
+ * Fetch only the most recently updated non-deleted post date (LIMIT 1 across blog and climbing) for sitemap-index.
  * @returns {string|null}
  */
 function getLatestBlogUpdateDate() {
-    try {
-        const rows = $app.findRecordsByFilter(
-            POCKET_BLOGPOSTS,
-            "isDeleted = false",
-            "-updated,-created",
-            1,
-            0
-        )
-        if (rows && rows.length > 0) {
-            return rows[0].getString("updated") || rows[0].getString("created") || null
-        }
-    } catch (_) {}
-    return null
+    let latest = null
+    const candidates = [POCKET_BLOGPOSTS, POCKET_CLIMBING_POSTS]
+    for (const collection of candidates) {
+        try {
+            const rows = $app.findRecordsByFilter(
+                collection,
+                "isDeleted = false",
+                "-updated,-created",
+                1,
+                0
+            )
+            if (rows && rows.length > 0) {
+                const candidateDate = rows[0].getString("updated") || rows[0].getString("created") || null
+                if (candidateDate && (!latest || new Date(candidateDate) > new Date(latest))) {
+                    latest = candidateDate
+                }
+            }
+        } catch (_) {}
+    }
+    return latest
 }
 
 /**
@@ -320,66 +327,55 @@ function getCombinedHomepagePosts(page = 1, perPage = 6, query = '') {
     const offset = safePage === 1 ? 0 : 7 + (safePage - 2) * safePerPage
     const limit = safePage === 1 ? 7 : safePerPage
 
-    if (!String(query || '').trim()) {
-        const unionSql = `
-            SELECT id, 'blog_posts' AS col, COALESCE(NULLIF(manualPublishDate, ''), created) AS sortDate
-            FROM blog_posts WHERE isDeleted = 0
-            UNION ALL
-            SELECT id, 'climbing_posts' AS col, COALESCE(NULLIF(date, ''), created) AS sortDate
-            FROM climbing_posts WHERE isDeleted = 0
-        `
-        const countRows = arrayOf(new DynamicModel({ total: 0 }))
-        $app.db().newQuery(`SELECT COUNT(*) AS total FROM (${unionSql})`).all(countRows)
-        const totalItems = countRows[0]?.total || 0
+    const trimmedQuery = String(query || '').trim()
+    let blogWhere = 'isDeleted = 0'
+    let climbWhere = 'isDeleted = 0'
+    let bindParams = {}
 
-        const pageRows = arrayOf(new DynamicModel({ id: '', col: '', sortDate: '' }))
-        $app.db()
-            .newQuery(`${unionSql} ORDER BY sortDate DESC LIMIT {:limit} OFFSET {:offset}`)
-            .bind({ limit, offset })
-            .all(pageRows)
-
-        const blogIds = pageRows.filter((r) => r.col === 'blog_posts').map((r) => r.id)
-        const climbIds = pageRows.filter((r) => r.col === 'climbing_posts').map((r) => r.id)
-
-        const recordMap = new Map()
-        if (blogIds.length > 0) {
-            ($app.findRecordsByIds(POCKET_BLOGPOSTS, blogIds) || []).forEach((r) => recordMap.set(`blog_posts:${r.id}`, r))
+    if (trimmedQuery) {
+        const blogSearch = buildSearchFilter(getPostTypeConfig('blog').searchFields, trimmedQuery)
+        const climbSearch = buildSearchFilter(getPostTypeConfig('climbing').searchFields, trimmedQuery)
+        if (blogSearch.sqlCondition) {
+            blogWhere = `isDeleted = 0 AND ${blogSearch.sqlCondition.expr}`
+            bindParams = blogSearch.sqlCondition.params
         }
-        if (climbIds.length > 0) {
-            ($app.findRecordsByIds(POCKET_CLIMBING_POSTS, climbIds) || []).forEach((r) => recordMap.set(`climbing_posts:${r.id}`, r))
+        if (climbSearch.sqlCondition) {
+            climbWhere = `isDeleted = 0 AND ${climbSearch.sqlCondition.expr}`
+            bindParams = Object.assign({}, bindParams, climbSearch.sqlCondition.params)
         }
-
-        const items = pageRows.map((r) => recordMap.get(`${r.col}:${r.id}`)).filter(Boolean)
-        const totalPages = calcHomepageTotalPages(totalItems, safePerPage)
-        return { items, totalItems, totalPages, page: safePage }
     }
 
-    const neededOffset = safePage === 1 ? 7 : 7 + (safePage - 1) * safePerPage
-    const fetchLimit = Math.min(200, Math.max(60, neededOffset + safePerPage * 2))
+    const unionSql = `
+        SELECT id, 'blog_posts' AS col, COALESCE(NULLIF(manualPublishDate, ''), created) AS sortDate
+        FROM blog_posts WHERE ${blogWhere}
+        UNION ALL
+        SELECT id, 'climbing_posts' AS col, COALESCE(NULLIF(date, ''), created) AS sortDate
+        FROM climbing_posts WHERE ${climbWhere}
+    `
+    const countRows = arrayOf(new DynamicModel({ total: 0 }))
+    $app.db().newQuery(`SELECT COUNT(*) AS total FROM (${unionSql})`).bind(bindParams).all(countRows)
+    const totalItems = countRows[0]?.total || 0
 
-    const devPostsResult = getBlogPosts(1, fetchLimit, query, 200)
-    const climbingPostsResult = getClimbingLogs(1, fetchLimit, query, '', 200)
+    const pageRows = arrayOf(new DynamicModel({ id: '', col: '', sortDate: '' }))
+    $app.db()
+        .newQuery(`${unionSql} ORDER BY sortDate DESC LIMIT {:limit} OFFSET {:offset}`)
+        .bind(Object.assign({ limit, offset }, bindParams))
+        .all(pageRows)
 
-    const allItems = [...(devPostsResult?.items || []), ...(climbingPostsResult?.items || [])]
+    const blogIds = pageRows.filter((r) => r.col === 'blog_posts').map((r) => r.id)
+    const climbIds = pageRows.filter((r) => r.col === 'climbing_posts').map((r) => r.id)
 
-    allItems.sort((a, b) => {
-        const aIsClimb = isClimbingRecord(a)
-        const bIsClimb = isClimbingRecord(b)
-        const aDate = new Date(aIsClimb ? (a.getString('date') || a.getString('created')) : (a.getString('manualPublishDate') || a.getString('created')))
-        const bDate = new Date(bIsClimb ? (b.getString('date') || b.getString('created')) : (b.getString('manualPublishDate') || b.getString('created')))
-        return bDate - aDate
-    })
+    const recordMap = new Map()
+    if (blogIds.length > 0) {
+        ($app.findRecordsByIds(POCKET_BLOGPOSTS, blogIds) || []).forEach((r) => recordMap.set(`blog_posts:${r.id}`, r))
+    }
+    if (climbIds.length > 0) {
+        ($app.findRecordsByIds(POCKET_CLIMBING_POSTS, climbIds) || []).forEach((r) => recordMap.set(`climbing_posts:${r.id}`, r))
+    }
 
-    const totalItems = (devPostsResult?.totalItems || 0) + (climbingPostsResult?.totalItems || 0)
-    const items = allItems.slice(offset, offset + limit)
+    const items = pageRows.map((r) => recordMap.get(`${r.col}:${r.id}`)).filter(Boolean)
     const totalPages = calcHomepageTotalPages(totalItems, safePerPage)
-
-    return {
-        items,
-        totalItems,
-        totalPages,
-        page: safePage,
-    }
+    return { items, totalItems, totalPages, page: safePage }
 }
 
 /**

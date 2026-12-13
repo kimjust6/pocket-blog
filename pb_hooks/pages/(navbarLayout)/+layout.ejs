@@ -61,11 +61,13 @@
         <link rel="manifest" href="/site.webmanifest" />
 
         <!-- Styles & Preconnects -->
-        <link href="<%=asset('/app.css')%>" rel="stylesheet" />
         <%
             const { buildLayoutContext } = require(`${__hooks}/pages/utils/blog.js`);
-            const { jsonLd, lcpPreload, appConfig } = buildLayoutContext(data);
+            const { jsonLd, lcpPreload, viteAssets, appConfig } = buildLayoutContext(data);
         %>
+        <% (viteAssets.styles || []).forEach(function(href) { %>
+        <link href="<%= href %>" rel="stylesheet" />
+        <% }); %>
         <% if (lcpPreload) { %>
         <link rel="preload" as="image" href="<%= lcpPreload.href %>"<% if (lcpPreload.srcset) { %> imagesrcset="<%= lcpPreload.srcset %>" imagesizes="<%= lcpPreload.sizes %>"<% } %> fetchpriority="high" />
         <% } %>
@@ -116,9 +118,9 @@
         <% if (typeof data !== 'undefined' && data.initialRouteData) { %>
         <script id="initial-route-data" type="application/json"><%- JSON.stringify(data.initialRouteData).replace(/</g, '\\u003c') %></script>
         <% } %>
-        <script src="/js/vue.runtime.global.prod.js" defer></script>
-        <script src="/js/vue-router.global.prod.js" defer></script>
-        <script src="/js/app.bundle.min.js?v=1" defer></script>
+        <% (viteAssets.scripts || []).forEach(function(src) { %>
+        <script type="module" src="<%= src %>"></script>
+        <% }); %>
         <script type="module">
             function syncThemeIcons(theme) {
                 const currentTheme = theme || document.documentElement.getAttribute('data-theme') || 'dark';
