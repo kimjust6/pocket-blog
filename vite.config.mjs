@@ -27,7 +27,7 @@ export default defineConfig({
     build: {
         outDir: 'pb_public/assets',
         emptyOutDir: true,
-        manifest: true,
+        manifest: 'manifest.json',
         rollupOptions: {
             input: fileURLToPath(new URL('./src/main.js', import.meta.url)),
         },

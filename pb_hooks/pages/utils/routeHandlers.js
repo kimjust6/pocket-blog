@@ -158,15 +158,24 @@ function getViteAssets() {
 
     try {
         let raw = "";
+        const manifestRelPaths = ["../pb_public/assets/manifest.json", "../pb_public/assets/.vite/manifest.json"];
         if (typeof $os !== "undefined" && typeof $os.readFile === "function" && typeof __hooks !== "undefined") {
-            const manifestPath = $filepath.join(__hooks, "../pb_public/assets/.vite/manifest.json");
-            raw = toString($os.readFile(manifestPath));
+            for (const rel of manifestRelPaths) {
+                try {
+                    const manifestPath = $filepath.join(__hooks, rel);
+                    raw = toString($os.readFile(manifestPath));
+                    if (raw) break;
+                } catch (_) {}
+            }
         } else {
             const fs = require("node:fs");
             const path = require("node:path");
-            const manifestPath = path.resolve(__dirname, "../../../pb_public/assets/.vite/manifest.json");
-            if (fs.existsSync(manifestPath)) {
-                raw = fs.readFileSync(manifestPath, "utf8");
+            for (const rel of ["../../../pb_public/assets/manifest.json", "../../../pb_public/assets/.vite/manifest.json"]) {
+                const manifestPath = path.resolve(__dirname, rel);
+                if (fs.existsSync(manifestPath)) {
+                    raw = fs.readFileSync(manifestPath, "utf8");
+                    if (raw) break;
+                }
             }
         }
         if (raw) {
