@@ -82,12 +82,13 @@ function prepareBlogPostsViewData(blogposts, isHomepage, isClimbing, params = {}
     const rawQuery = params?.query || "";
     const query = sanitizeSearchTerm(rawQuery);
     const hasSearchQuery = !isHomepage && !!query;
+    const currentPage = Math.max(1, parseInt(params?.page, 10) || 1);
 
     const items = (blogposts?.items || []).map((post) => formatPostViewModel(post, isHomepage, isClimbing));
 
     let heroPost = null;
     let gridPosts = items;
-    if (isHomepage && gridPosts.length > 0) {
+    if (isHomepage && currentPage === 1 && gridPosts.length > 0) {
         heroPost = gridPosts[0];
         gridPosts = gridPosts.slice(1);
     }
@@ -103,7 +104,6 @@ function prepareBlogPostsViewData(blogposts, isHomepage, isClimbing, params = {}
     if (data?.metadata) {
         try {
             const cfg = getPostTypeConfig(isClimbing);
-            const currentPage = Math.max(1, parseInt(params?.page, 10) || 1);
             if (isClimbing || !isHomepage) {
                 const pageSuffix = !hasSearchQuery && currentPage > 1 ? ` - Page ${currentPage}` : "";
                 const pageQuerySuffix = !hasSearchQuery && currentPage > 1 ? `?page=${currentPage}` : "";
@@ -280,7 +280,7 @@ function serializePostCard(vm) {
  */
 function buildBlogPostsPayload(isHomepage, isClimbing, params = {}, req = null, data = {}) {
     const currentPage = Math.max(1, parseInt(params?.page, 10) || 1);
-    const perPage = Math.max(1, parseInt(params?.perPage, 10) || (isHomepage ? 7 : 6));
+    const perPage = Math.min(50, Math.max(1, parseInt(params?.perPage, 10) || (isHomepage ? 7 : 6)));
 
     const rawBlogPosts = isHomepage
         ? getCombinedHomepagePosts(currentPage, perPage, params?.query) ?? { items: [], totalPages: 1 }

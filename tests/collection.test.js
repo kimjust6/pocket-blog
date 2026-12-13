@@ -26,6 +26,8 @@ describe("Toronto garbage/waste collection", () => {
     it("parses and formats ISO dates in UTC", () => {
         const d = parseIsoDate("2026-11-24");
         assert.equal(formatIsoDate(d), "2026-11-24");
+        assert.ok(Number.isNaN(parseIsoDate(undefined).getTime()));
+        assert.ok(Number.isNaN(parseIsoDate("invalid-date").getTime()));
     });
 
     it("builds collection events for valid weekday codes and ignores 0 or unknown codes", () => {

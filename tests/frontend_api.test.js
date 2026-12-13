@@ -87,6 +87,14 @@ describe("frontend BlogApi", () => {
         assert.equal(cachedPost.found, true);
         assert.equal(fetchCount, 2);
 
+        // Prefetch list route does not throw ReferenceError on matchingCard
+        const listPrefetch = await client.prefetchTargetRoute(
+            { name: "blog-list", path: "/blog/posts", fullPath: "/blog/posts?page=1", query: { page: "1" } },
+            { params: { id: "p1" } },
+            { aborted: false }
+        );
+        assert.equal(listPrefetch, null);
+
         const snap = createListSnapshot("home", { currentPage: 1, totalPages: 2 });
         assert.equal(snap.hasMore, true);
     });

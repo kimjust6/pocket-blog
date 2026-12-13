@@ -127,8 +127,19 @@ function getZendeskUrl(data) {
     return `${ZENDESK_API_ENDPOINT}${ticketId}`;
 }
 
+function sanitizeZendeskPayloadForStorage(data) {
+    if (!data || typeof data !== "object") return data;
+    if (data.body !== undefined) {
+        return { body: data.body };
+    }
+    const sanitized = Object.assign({}, data);
+    delete sanitized.headers;
+    delete sanitized.auth;
+    return sanitized;
+}
+
 /**
- * Persist an incoming Zendesk webhook payload to PocketBase.
+ * Persist an incoming Zendesk webhook payload to PocketBase (stripping request headers/auth).
  * @param {Object} data
  */
 function saveZendeskRecord(data) {
@@ -141,13 +152,14 @@ function saveZendeskRecord(data) {
         throw new Error("zendesk_tickets collection not found");
     }
 
-    const assigneeId = parseInt(getAssigneeId(data) ?? "0", 10);
-    const actorId = parseInt(getActorId(data) ?? "0", 10);
+    const sanitizedPayload = sanitizeZendeskPayloadForStorage(data);
+    const assigneeId = parseInt(getAssigneeId(sanitizedPayload) ?? "0", 10) || 0;
+    const actorId = parseInt(getActorId(sanitizedPayload) ?? "0", 10) || 0;
 
     const record = new Record(collection);
-    record.set("data", JSON.stringify(data));
-    record.set("ticketId", getTicketId(data));
-    record.set("ticketType", getTicketType(data));
+    record.set("data", JSON.stringify(sanitizedPayload));
+    record.set("ticketId", getTicketId(sanitizedPayload));
+    record.set("ticketType", getTicketType(sanitizedPayload));
     record.set("zendeskUserId", assigneeId);
     record.set("zendeskActorId", actorId);
     const nowIso = new Date().toISOString().replace("T", " ");

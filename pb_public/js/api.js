@@ -197,6 +197,7 @@
                 const fromId = from && from.params && from.params.id ? String(from.params.id) : null;
                 const d = entry.data || {};
                 const candidates = [d.heroPost, ...(d.gridPosts || []), ...(entry.extraPosts || [])].filter(Boolean);
+                const matchingCard = fromId ? candidates.find((c) => String(c.id) === fromId) : null;
                 const targetCard = matchingCard || d.heroPost || d.gridPosts?.[0];
                 const isHeroCard = targetCard && targetCard === d.heroPost;
                 const imgUrl = targetCard ? (isHeroCard ? targetCard.heroImageUrl : targetCard.gridImageUrl) : null;

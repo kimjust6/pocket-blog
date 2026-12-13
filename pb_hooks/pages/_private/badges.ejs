@@ -7,7 +7,7 @@
 %>
 <div class="<%= wrapCls %>">
     <% list.forEach(function(badge) { %>
-        <% const badgeHref = baseSectionPath + '?query=' + encodeURIComponent(badge.query || badge.text); %>
+        <% const badgeHref = baseSectionPath + '?query=' + encodeURIComponent(badge.query || badge.text).replace(/'/g, '%27'); %>
         <% if (nestedInLink) { %>
             <span
                 role="button"

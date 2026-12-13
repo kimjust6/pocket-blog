@@ -54,7 +54,10 @@ function trackGAEvent(eventName, eventParams = {}, req = null, deps = {}) {
                     const gaVal = cookies._ga.value || cookies._ga;
                     const parts = String(gaVal).split(".");
                     if (parts.length >= 4) {
-                        clientId = parts.slice(2).join(".");
+                        const candidate = parts.slice(2).join(".");
+                        if (/^[a-zA-Z0-9_.-]{1,64}$/.test(candidate)) {
+                            clientId = candidate;
+                        }
                     }
                 }
             } catch (_) {}

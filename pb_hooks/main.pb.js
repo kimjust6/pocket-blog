@@ -48,8 +48,7 @@ routerAdd("GET", "/api/collection-schedule", (e) => {
         e,
         "COLLECTION_CRON_SECRET",
         POCKET_ADMIN_COLLECTION_CRON_SECRET,
-        ["X-Cron-Secret", "X-Webhook-Secret"],
-        ["token", "secret"]
+        ["X-Cron-Secret", "X-Webhook-Secret"]
     );
     if (!auth.authorized) {
         return e.json(401, { error: "Unauthorized" });
@@ -76,7 +75,6 @@ routerAdd("GET", "/api/collection-schedule", (e) => {
 
         return e.json(502, {
             message: "Failed to check collection endpoint.",
-            error: err?.message ?? String(err),
         });
     }
 });
@@ -90,6 +88,10 @@ routerAdd("POST", "/clippy/zendesk", (e) => {
         saveZendeskRecord,
         verifyConfiguredSecret,
     } = require(`${__hooks}/pages/utils/common.js`);
+
+    try {
+        e.response.header().set("Cache-Control", "no-store");
+    } catch (_) {}
 
     const auth = verifyConfiguredSecret(
         e,

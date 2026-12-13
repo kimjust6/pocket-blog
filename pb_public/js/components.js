@@ -122,7 +122,7 @@
                 router.push({ path, query: { query } });
             }
             function onImageError(e) {
-                if (global.__imgFallback) global.__imgFallback(e?.target);
+                if (typeof window !== 'undefined' && window.__imgFallback) window.__imgFallback(e?.target);
             }
             return { trackPostClick, navigateToQuery, onImageError, gridSizes: IMAGE_SIZES.grid };
         },
@@ -630,7 +630,7 @@
         },
         setup() {
             function onImageError(e) {
-                if (global.__imgFallback) global.__imgFallback(e?.target);
+                if (typeof window !== 'undefined' && window.__imgFallback) window.__imgFallback(e?.target);
             }
             return { trackPostClick, onImageError, heroSizes: IMAGE_SIZES.hero };
         },

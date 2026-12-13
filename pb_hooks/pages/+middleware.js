@@ -18,7 +18,10 @@ module.exports = function (api) {
         const cookiesMap = api.request.cookies();
 
         if (cookiesMap && cookiesMap.theme) {
-            cookieValue = cookiesMap.theme.value || cookiesMap.theme;
+            const rawTheme = String(cookiesMap.theme.value || cookiesMap.theme || '').trim();
+            if (rawTheme === 'dark' || rawTheme === 'nord') {
+                cookieValue = rawTheme;
+            }
         }
     } catch (e) {
         if (typeof $app !== 'undefined' && $app.logger) {
@@ -53,6 +56,9 @@ module.exports = function (api) {
                     "style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com",
                     "font-src 'self' data: https://cdnjs.cloudflare.com",
                     "worker-src 'self' blob:",
+                    "object-src 'none'",
+                    "base-uri 'self'",
+                    "form-action 'self'",
                 ].join('; ')
             );
         }

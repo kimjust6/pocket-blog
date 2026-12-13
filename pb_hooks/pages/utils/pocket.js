@@ -73,12 +73,13 @@ const getPaginatedRecords = ({
     sort,
     page = 1,
     perPage = 6,
+    maxPerPage = 50,
     filterClauses = [],
     filterParams = {},
     sqlConditions = [],
 }) => {
     const safePage = Math.max(1, parseInt(page, 10) || 1)
-    const safePerPage = Math.max(1, parseInt(perPage, 10) || 6)
+    const safePerPage = Math.min(maxPerPage, Math.max(1, parseInt(perPage, 10) || 6))
     const offset = (safePage - 1) * safePerPage
 
     const filter = ['isDeleted = false', ...filterClauses].join(' && ')
@@ -185,7 +186,7 @@ const buildSearchFilter = (fields, query) => {
 /**
  * Shared paginated post query by postType (`'blog' | 'climbing'`), enforcing `isDeleted = false`.
  */
-function getPostsByType(postType, page = 1, perPage = 6, query = '', extraFilters = []) {
+function getPostsByType(postType, page = 1, perPage = 6, query = '', extraFilters = [], maxPerPage = 50) {
     const cfg = getPostTypeConfig(postType)
     const filterClauses = []
     let filterParams = {}
@@ -212,6 +213,7 @@ function getPostsByType(postType, page = 1, perPage = 6, query = '', extraFilter
         sort: cfg.sort,
         page,
         perPage,
+        maxPerPage,
         filterClauses,
         filterParams,
         sqlConditions,
@@ -225,8 +227,8 @@ function getPostsByType(postType, page = 1, perPage = 6, query = '', extraFilter
  * @param {string} query - Optional search query
  * @returns {object} Object with items array (Record objects) and pagination info
  */
-const getBlogPosts = (page = 1, perPage = 6, query = '') =>
-    getPostsByType('blog', page, perPage, query)
+const getBlogPosts = (page = 1, perPage = 6, query = '', maxPerPage = 50) =>
+    getPostsByType('blog', page, perPage, query, [], maxPerPage)
 
 /**
  * Fetch only the most recently updated non-deleted blog post date (LIMIT 1) for sitemap-index.
@@ -314,7 +316,7 @@ function calcHomepageTotalPages(totalItems, perPage) {
 
 function getCombinedHomepagePosts(page = 1, perPage = 6, query = '') {
     const safePage = Math.max(1, parseInt(page, 10) || 1)
-    const safePerPage = Math.max(1, parseInt(perPage, 10) || 6)
+    const safePerPage = Math.min(50, Math.max(1, parseInt(perPage, 10) || 6))
     const offset = safePage === 1 ? 0 : 7 + (safePage - 2) * safePerPage
     const limit = safePage === 1 ? 7 : safePerPage
 
@@ -353,10 +355,10 @@ function getCombinedHomepagePosts(page = 1, perPage = 6, query = '') {
     }
 
     const neededOffset = safePage === 1 ? 7 : 7 + (safePage - 1) * safePerPage
-    const fetchLimit = Math.max(60, neededOffset + safePerPage * 2)
+    const fetchLimit = Math.min(200, Math.max(60, neededOffset + safePerPage * 2))
 
-    const devPostsResult = getBlogPosts(1, fetchLimit, query)
-    const climbingPostsResult = getClimbingLogs(1, fetchLimit, query)
+    const devPostsResult = getBlogPosts(1, fetchLimit, query, 200)
+    const climbingPostsResult = getClimbingLogs(1, fetchLimit, query, '', 200)
 
     const allItems = [...(devPostsResult?.items || []), ...(climbingPostsResult?.items || [])]
 
@@ -388,40 +390,46 @@ function getCombinedHomepagePosts(page = 1, perPage = 6, query = '') {
  * @param {string} climbType - Optional climb type filter
  * @returns {object} Object with items array (Record objects) and pagination info
  */
-function getClimbingLogs(page = 1, perPage = 6, query = '', climbType = '') {
+function getClimbingLogs(page = 1, perPage = 6, query = '', climbType = '', maxPerPage = 50) {
     const extraFilters = climbType
         ? [{ pbClause: 'climbType = {:climbType}', sqlExpr: 'climbType = {:climbType}', params: { climbType } }]
         : []
-    return getPostsByType('climbing', page, perPage, query, extraFilters)
+    return getPostsByType('climbing', page, perPage, query, extraFilters, maxPerPage)
 }
 
 function getAdjacentPosts(currentRecord, isClimbing = false) {
     if (!currentRecord) return { prev: null, next: null };
-    const collection = isClimbing ? POCKET_CLIMBING_POSTS : POCKET_BLOGPOSTS;
-    const sortField = isClimbing ? 'date' : 'manualPublishDate';
+    const cfg = getPostTypeConfig(isClimbing ? 'climbing' : 'blog');
+    const sortField = cfg.dateField;
+    const dateExpr = `COALESCE(NULLIF(${sortField}, ''), created)`;
     const dateVal = currentRecord.getString(sortField) || currentRecord.getString('created');
     const currentCreated = currentRecord.getString('created');
     const currentId = currentRecord.id;
 
     const fetchNeighbor = (op, dir) => {
         try {
-            const rows = $app.findRecordsByFilter(
-                collection,
-                `isDeleted = false && id != {:id} && (${sortField} ${op} {:date} || (${sortField} = {:date} && created ${op} {:created}))`,
-                `${dir}${sortField},${dir}created`,
-                1,
-                0,
-                { id: currentId, date: dateVal, created: currentCreated }
-            );
-            return rows && rows.length > 0 ? rows[0] : null;
+            const rows = arrayOf(new DynamicModel({ id: '' }));
+            $app.db()
+                .newQuery(
+                    `SELECT id FROM ${cfg.tableName}
+                     WHERE isDeleted = 0 AND id != {:id}
+                       AND (${dateExpr} ${op} {:date} OR (${dateExpr} = {:date} AND created ${op} {:created}))
+                     ORDER BY ${dateExpr} ${dir}, created ${dir}
+                     LIMIT 1`
+                )
+                .bind({ id: currentId, date: dateVal, created: currentCreated })
+                .all(rows);
+            const neighborId = rows && rows.length > 0 ? rows[0].id : null;
+            if (!neighborId) return null;
+            return $app.findFirstRecordByFilter(cfg.collection, 'id = {:id} && isDeleted = false', { id: neighborId });
         } catch (_) {
             return null;
         }
     };
 
     return {
-        prev: fetchNeighbor('<', '-'),
-        next: fetchNeighbor('>', '+'),
+        prev: fetchNeighbor('<', 'DESC'),
+        next: fetchNeighbor('>', 'ASC'),
     };
 }
 

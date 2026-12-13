@@ -201,19 +201,72 @@ function safeToIsoString(rawDate) {
 }
 
 /**
+ * Check whether an HTML attribute value uses a dangerous URI scheme after
+ * normalizing ASCII control characters, whitespace, and numeric entities.
+ * @param {string} rawVal
+ * @returns {boolean}
+ */
+function isDangerousUriValue(rawVal) {
+    if (!rawVal || typeof rawVal !== "string") return false;
+    const decoded = rawVal
+        .replace(/&#x([0-9a-f]+);?/gi, (_, hex) => {
+            const code = parseInt(hex, 16);
+            return Number.isFinite(code) ? String.fromCharCode(code) : "";
+        })
+        .replace(/&#(\d+);?/g, (_, dec) => {
+            const code = parseInt(dec, 10);
+            return Number.isFinite(code) ? String.fromCharCode(code) : "";
+        });
+    const normalized = decoded.replace(/[\u0000-\u0020\s]+/g, "").toLowerCase();
+    return (
+        normalized.startsWith("javascript:") ||
+        normalized.startsWith("vbscript:") ||
+        /^data:(?:text\/html|image\/svg\+xml|application\/)/i.test(normalized)
+    );
+}
+
+/**
  * Strip dangerous tags, inline event handlers, and unsafe URI schemes from post HTML.
+ * Loops until a fixed point to prevent nested-tag reconstruction bypasses.
  * @param {string} html
  * @returns {string}
  */
 function sanitizeHtml(html) {
     if (!html || typeof html !== "string") return "";
-    return html
-        .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "")
-        .replace(/<object\b[^>]*>[\s\S]*?<\/object>/gi, "")
-        .replace(/<embed\b[^>]*>/gi, "")
-        .replace(/<form\b[^>]*>[\s\S]*?<\/form>/gi, "")
-        .replace(/\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "")
-        .replace(/\b(href|src)\s*=\s*(?:"\s*(?:javascript|vbscript):[^"]*"|'\s*(?:javascript|vbscript):[^']*')/gi, '$1="#"');
+    let clean = html;
+    let prev = "";
+    let iterations = 0;
+
+    while (clean !== prev && iterations < 10) {
+        prev = clean;
+        iterations += 1;
+
+        clean = clean
+            .replace(/<(script|style|object|form|svg|math|template|applet)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, "")
+            .replace(/<\/?(script|style|object|embed|form|svg|math|template|applet|link|meta|base)\b[^>]*>/gi, "")
+            .replace(/<iframe\b([^>]*)>([\s\S]*?<\/iframe\s*>)?/gi, (match, attrs) => {
+                const srcMatch = attrs.match(/\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i);
+                const src = srcMatch ? (srcMatch[1] ?? srcMatch[2] ?? srcMatch[3] ?? "").trim() : "";
+                if (/^https?:\/\/(www\.)?youtube(-nocookie)?\.com\/embed\/[a-zA-Z0-9_-]+/i.test(src)) {
+                    return match;
+                }
+                return "";
+            })
+            .replace(/\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "")
+            .replace(/\/on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, " ")
+            .replace(
+                /\b(href|src|xlink:href|action|formaction|poster)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi,
+                (match, attr, dq, sq, uq) => {
+                    const val = dq ?? sq ?? uq ?? "";
+                    if (isDangerousUriValue(val)) {
+                        return `${attr}="#"`;
+                    }
+                    return match;
+                }
+            );
+    }
+
+    return clean;
 }
 
 /**
@@ -345,7 +398,7 @@ function resolvePostImage(record, itemIsClimbing, thumbSpec) {
     if (rawImg) {
         return `${rawImg}?thumb=${thumbSpec}`;
     }
-    return itemIsClimbing ? "/background.webp" : record.getString("coverImageAlt") || null;
+    return itemIsClimbing ? "/background.webp" : null;
 }
 
 /**

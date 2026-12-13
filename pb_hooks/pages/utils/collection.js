@@ -15,7 +15,14 @@ const { getConfigValue } = require("./pocket.js");
 const { sendDiscordMessage2 } = require("./discord.js");
 
 function parseIsoDate(dateString) {
-    const [year, month, day] = dateString.split("-").map((value) => parseInt(value, 10));
+    if (!dateString || typeof dateString !== "string") {
+        return new Date(NaN);
+    }
+    const trimmed = dateString.trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+        return new Date(NaN);
+    }
+    const [year, month, day] = trimmed.split("-").map((value) => parseInt(value, 10));
     return new Date(Date.UTC(year, month - 1, day));
 }
 
@@ -99,7 +106,10 @@ function buildCollectionCalendar(areaName, csvRows) {
     const nextPickupWeekEnd = getWeekEnd(pickupReferenceDate);
 
     csvRows.forEach((row) => {
-        const weekStarting = parseIsoDate(row.WeekStarting);
+        const weekStarting = parseIsoDate(row?.WeekStarting);
+        if (Number.isNaN(weekStarting.getTime())) {
+            return;
+        }
         const events = Object.keys(COLLECTION_TYPE_METADATA)
             .map((collectionKey) => buildCollectionEvent(weekStarting, collectionKey, row[collectionKey]))
             .filter(Boolean);
@@ -222,6 +232,9 @@ const monthNames = ["January", "February", "March", "April", "May", "June", "Jul
 const dayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 function formatHumanDate(date) {
+    if (!(date instanceof Date) || Number.isNaN(date.getTime())) {
+        return "";
+    }
     const dayName = dayNames[date.getUTCDay()];
     const monthName = monthNames[date.getUTCMonth()];
     const day = date.getUTCDate();

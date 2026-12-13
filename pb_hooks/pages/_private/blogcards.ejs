@@ -87,7 +87,7 @@
             <!-- Hero Post -->
             <div class="mb-24">
                 <a href="<%= heroPost.link %>" class="no-underline group"
-                    onclick="if(window.gtag) window.gtag('event', 'click', { event_category: '<%= heroPost.itemIsClimbing ? `climbing_log` : `blog_post` %>', event_label: decodeURIComponent('<%= encodeURIComponent(heroPost.title) %>') })">
+                    onclick="if(window.gtag) window.gtag('event', 'click', { event_category: '<%= heroPost.itemIsClimbing ? `climbing_log` : `blog_post` %>', event_label: decodeURIComponent('<%= encodeURIComponent(heroPost.title).replace(/'/g, '%27') %>') })">
                     <div class="card w-full lg:card-side glass-card shadow-2xl lg:shadow-xl blog-card-transition overflow-hidden rounded-xl relative"
                         style="--blog-card-id: blog-card-<%= heroPost.id %>">
                         <span
@@ -161,7 +161,7 @@
                                     <div class="grid gap-8 md:grid-cols-2 lg:grid-cols-3">
                                         <% gridPosts.forEach((blog, index)=> { %>
                                             <a href="<%= blog.link %>" class="no-underline group"
-                                                onclick="if(window.gtag) window.gtag('event', 'click', { event_category: '<%= blog.itemIsClimbing ? `climbing_log` : `blog_post` %>', event_label: decodeURIComponent('<%= encodeURIComponent(blog.title) %>') })">
+                                                onclick="if(window.gtag) window.gtag('event', 'click', { event_category: '<%= blog.itemIsClimbing ? `climbing_log` : `blog_post` %>', event_label: decodeURIComponent('<%= encodeURIComponent(blog.title).replace(/'/g, '%27') %>') })">
                                                 <div class="card glass-card shadow-xl blog-card-transition overflow-hidden rounded-xl"
                                                     style="--blog-card-id: blog-card-<%= blog.id %>">
                                                     <% if (blog.gridImageUrl) { %>
@@ -179,7 +179,7 @@
                                                                 <% if (blog.location) { %>
                                                                     <% const gridLocationUrl=(blog.itemIsClimbing
                                                                         ? '/climbing' : '/blog/posts' ) + '?query=' +
-                                                                        encodeURIComponent(blog.location); %>
+                                                                        encodeURIComponent(blog.location).replace(/'/g, '%27'); %>
                                                                         <div role="button" tabindex="0"
                                                                             onclick="event.preventDefault(); event.stopPropagation(); window.location.href='<%= gridLocationUrl %>';"
                                                                             onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();event.stopPropagation();window.location.href='<%= gridLocationUrl %>';}"

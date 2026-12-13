@@ -14,6 +14,7 @@ const {
     generateNormalTicketMessage,
     generateSlaBreachingSoonMessage,
     processZendeskTicketEvent,
+    saveZendeskRecord,
 } = require("../pb_hooks/pages/utils/zendesk.js");
 const { ZENDESK_ASSIGNEE_ID_JUSTIN, DISCORD_ID_JUSTIN } = require("../pb_hooks/pages/utils/constants.js");
 
@@ -275,6 +276,50 @@ describe("Zendesk helpers", () => {
         } finally {
             if (origApp === undefined) delete global.$app;
             else global.$app = origApp;
+        }
+    });
+
+    it("strips request headers/auth and falls back NaN IDs to 0 in saveZendeskRecord", () => {
+        const origApp = global.$app;
+        const origRecord = global.Record;
+        let savedData = null;
+
+        try {
+            class MockRecord {
+                constructor() {
+                    this.fields = {};
+                }
+                set(k, v) {
+                    this.fields[k] = v;
+                }
+            }
+            global.Record = MockRecord;
+            global.$app = {
+                findCollectionByNameOrId: () => ({ id: "col_zendesk" }),
+                save: (rec) => {
+                    savedData = rec.fields;
+                },
+            };
+
+            saveZendeskRecord({
+                headers: { "x-webhook-secret": "super-secret", authorization: "Bearer tok" },
+                auth: { id: "admin_1" },
+                body: { detail: { id: 42, assignee_id: "not-a-number", actor_id: null } },
+            });
+
+            assert.ok(savedData);
+            const parsed = JSON.parse(savedData.data);
+            assert.equal(parsed.headers, undefined);
+            assert.equal(parsed.auth, undefined);
+            assert.equal(parsed.body.detail.id, 42);
+            assert.equal(savedData.zendeskUserId, 0);
+            assert.equal(savedData.zendeskActorId, 0);
+        } finally {
+            if (origApp === undefined) delete global.$app;
+            else global.$app = origApp;
+
+            if (origRecord === undefined) delete global.Record;
+            else global.Record = origRecord;
         }
     });
 });

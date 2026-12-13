@@ -57,11 +57,30 @@ describe("format helpers", () => {
     });
 
     it("sanitizes dangerous HTML tags, event handlers, and javascript URIs while keeping safe content", () => {
-        const dirty = '<p onclick="alert(1)">Hello</p><script>evil()</script><a href="javascript:alert(2)">bad</a><pre><code>const x = 1;</code></pre>';
+        const dirty = [
+            '<p onclick="alert(1)">Hello</p>',
+            '<scr<script>ipt>evil()</script>',
+            '<img src="x"/onerror=alert(2)>',
+            '<svg/onload=alert(3)><script>x()</script></svg>',
+            '<a href="javascript:alert(2)">bad</a>',
+            '<a href=javascript:alert(4)>unquoted</a>',
+            '<a href="&#106;avascript:alert(5)">entity</a>',
+            '<a href="data:text/html,<script>alert(6)</script>">data</a>',
+            '<iframe src="https://evil.example/frame"></iframe>',
+            '<iframe src="https://www.youtube.com/embed/abc123"></iframe>',
+            '<pre><code>const x = 1;</code></pre>',
+        ].join("");
         const clean = sanitizeHtml(dirty);
         assert.ok(!clean.includes("<script"));
         assert.ok(!clean.includes("onclick="));
+        assert.ok(!clean.includes("onerror="));
+        assert.ok(!clean.includes("onload="));
+        assert.ok(!clean.includes("<svg"));
         assert.ok(!clean.includes("javascript:"));
+        assert.ok(!clean.includes("&#106;avascript:"));
+        assert.ok(!clean.includes("data:text/html"));
+        assert.ok(!clean.includes("evil.example"));
+        assert.ok(clean.includes("youtube.com/embed/abc123"));
         assert.ok(clean.includes("<p>Hello</p>"));
         assert.ok(clean.includes("<pre><code>const x = 1;</code></pre>"));
     });

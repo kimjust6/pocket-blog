@@ -33,7 +33,7 @@ const result = spawnSync(
     ],
     {
         stdio: 'inherit',
-        shell: true,
+        shell: process.platform === 'win32',
     },
 )
 

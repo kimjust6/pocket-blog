@@ -70,6 +70,9 @@ describe("blog format & view-model helpers", () => {
         assert.equal(resolvePostImage(climbNoCover, true, "800x0"), "/background.webp");
         assert.equal(resolvePostImageSrcset(climbNoCover), null);
 
+        const blogNoCoverWithAlt = makeRecord("b2", { coverImageAlt: "Terminal screenshot" });
+        assert.equal(resolvePostImage(blogNoCoverWithAlt, false, "800x0"), null);
+
         const srcset = resolvePostImageSrcset(withCover);
         assert.match(srcset, /^\/api\/files\/col_1\/b1\/hero\.webp\?thumb=350x0 350w/);
         assert.match(srcset, /800x0 800w/);
@@ -91,6 +94,12 @@ describe("blog format & view-model helpers", () => {
         assert.equal(homeView.heroPost.id, "id1");
         assert.equal(homeView.gridPosts.length, 1);
         assert.equal(homeView.gridPosts[0].id, "id2");
+
+        const homePage2View = prepareBlogPostsViewData({ items: [p1, p2] }, true, false, { page: "2" }, null, { metadata: [] });
+        assert.equal(homePage2View.heroPost, null);
+        assert.equal(homePage2View.gridPosts.length, 2);
+        assert.equal(homePage2View.gridPosts[0].id, "id1");
+        assert.equal(homePage2View.gridPosts[1].id, "id2");
 
         const searchMeta = [];
         const emptySearch = prepareBlogPostsViewData({ items: [] }, false, true, { query: "v10" }, null, { metadata: searchMeta });

@@ -43,9 +43,21 @@ describe("middleware & route controllers", () => {
         assert.equal(ctx.theme, "nord");
         assert.equal(ctx.currentPath, "/blog/posts");
         assert.match(headers["Content-Security-Policy"], /frame-ancestors 'self'/);
+        assert.match(headers["Content-Security-Policy"], /object-src 'none'/);
+        assert.match(headers["Content-Security-Policy"], /base-uri 'self'/);
+        assert.match(headers["Content-Security-Policy"], /form-action 'self'/);
         assert.ok(!headers["Content-Security-Policy"].includes("'unsafe-eval'"));
         assert.equal(headers["Permissions-Policy"], "camera=(), microphone=(), geolocation=()");
         assert.equal(headers["Vary"], "Cookie");
+
+        const invalidThemeCtx = middleware({
+            request: {
+                cookies: () => ({ theme: { value: 'dark" onmouseover="alert(1)' } }),
+                url: { pathname: "/" },
+            },
+            response: { header() {} },
+        });
+        assert.equal(invalidThemeCtx.theme, "dark");
     });
 
     it("handles RSS redirects and 404 not-found routes cleanly", () => {

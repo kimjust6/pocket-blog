@@ -148,7 +148,10 @@
                         const res = await fetch(url);
                         if (res.ok) {
                             const json = await res.json();
-                            const pageItems = Array.isArray(json.gridPosts) ? json.gridPosts : [];
+                            const pageItems = [
+                                ...(json.heroPost ? [json.heroPost] : []),
+                                ...(Array.isArray(json.gridPosts) ? json.gridPosts : []),
+                            ];
                             if (pageItems.length > 0) {
                                 const seenIds = new Set();
                                 if (heroPost.value && heroPost.value.id) seenIds.add(heroPost.value.id);
@@ -518,7 +521,7 @@
                 );
 
                 function onImageError(e) {
-                    if (global.__imgFallback) global.__imgFallback(e?.target);
+                    if (typeof window !== 'undefined' && window.__imgFallback) window.__imgFallback(e?.target);
                 }
 
                 return {
