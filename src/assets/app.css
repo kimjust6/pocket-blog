@@ -318,6 +318,12 @@ input::-ms-reveal {
 
 /* Global visible focus styles for keyboard navigation */
 @layer utilities {
+    :focus:not(:focus-visible),
+    .navbar :focus:not(:focus-visible) {
+        outline: none;
+        box-shadow: none;
+    }
+
     :focus-visible {
         outline: 2px solid currentColor;
         outline-offset: 2px;
@@ -375,5 +381,48 @@ iframe {
     position: relative;
     padding-top: 2.25rem !important;
 }
+
+/* Morph hamburger SVG into close icon when mobile drawer is open */
+.hamburger-btn {
+    -webkit-tap-highlight-color: transparent;
+}
+
+.hamburger-svg {
+    height: 1.75rem;
+    width: 1.75rem;
+    transition: transform 600ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.hamburger-line {
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 2;
+    transition:
+        stroke-dasharray 600ms cubic-bezier(0.4, 0, 0.2, 1),
+        stroke-dashoffset 600ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.hamburger-line-top-bottom {
+    stroke-dasharray: 12 63;
+}
+
+.drawer-toggle:checked ~ .drawer-content .hamburger-svg,
+.drawer-toggle:checked ~ .drawer-side .hamburger-svg {
+    transform: rotate(-45deg);
+}
+
+.drawer-toggle:checked ~ .drawer-content .hamburger-line-top-bottom,
+.drawer-toggle:checked ~ .drawer-side .hamburger-line-top-bottom {
+    stroke-dasharray: 20 300;
+    stroke-dashoffset: -32.42;
+}
+
+/* Lock background scroll when mobile drawer is open */
+body:has(.drawer-toggle:checked) {
+    overflow: hidden;
+}
+
 
 

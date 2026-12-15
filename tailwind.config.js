@@ -1,6 +1,6 @@
 /** @type {import('tailwindcss').Config} */
 export default {
-    content: ['./pb_hooks/pages/**/*.{ejs,md}', './src/**/*.{vue,js}'],
+    content: ['./pb_hooks/pages/**/*.{ejs,md}', './pb_public/icons/icons.json', './src/**/*.{vue,js}'],
     darkMode: 'class',
     theme: {
         extend: {},

@@ -12,8 +12,19 @@ defineEmits(['toggle-theme']);
 <template>
     <nav class="navbar glass-surface w-full fixed top-0 left-0 right-0 z-40 navbar-persistent" aria-label="Main Navigation">
         <div class="flex-none lg:hidden">
-            <label for="my-drawer-3" aria-label="Open sidebar menu" class="btn btn-square btn-ghost">
-                <AppIcon name="menu" />
+            <label
+                for="my-drawer-3"
+                aria-label="Open sidebar menu"
+                @mousedown.prevent
+                class="hamburger-btn group flex items-center justify-center w-10 h-10 rounded-xl cursor-pointer bg-transparent text-base-content hover:text-accent focus:outline-none active:scale-95 transition-all duration-200"
+            >
+                <svg class="hamburger-svg" viewBox="0 0 32 32" aria-hidden="true">
+                    <path
+                        class="hamburger-line hamburger-line-top-bottom"
+                        d="M27 10 13 10C10.8 10 9 8.2 9 6 9 3.5 10.8 2 13 2 15.2 2 17 3.8 17 6L17 26C17 28.2 18.8 30 21 30 23.2 30 25 28.2 25 26 25 23.8 23.2 22 21 22L7 22"
+                    />
+                    <path class="hamburger-line" d="M7 16 27 16" />
+                </svg>
             </label>
         </div>
         <div class="menu menu-horizontal mx-2 flex-1 px-2">
@@ -39,9 +50,10 @@ defineEmits(['toggle-theme']);
         </div>
         <div class="flex-none ml-2">
             <button
+                @mousedown.prevent
                 @click="$emit('toggle-theme')"
                 type="button"
-                class="flex items-center justify-center group cursor-pointer bg-transparent p-2 rounded-xl border border-transparent hover:border-accent/50 transition-all duration-200"
+                class="flex items-center justify-center group cursor-pointer bg-transparent p-2 rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-base-300 transition-all duration-200"
                 aria-label="Toggle theme"
             >
                 <AppIcon name="sun" svg-id="theme-icon-sun" v-show="currentTheme === 'dark'" />
