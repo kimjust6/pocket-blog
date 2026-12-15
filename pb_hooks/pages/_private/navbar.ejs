@@ -62,6 +62,7 @@
             var drawer = document.getElementById('my-drawer-3');
             if (window.innerWidth >= 1024 || (drawer && drawer.checked) || y <= 64) {
                 nav.classList.remove('-translate-y-full', 'lg:translate-y-0');
+                document.documentElement.removeAttribute('data-navbar-hidden');
                 lastY = y;
                 return;
             }
@@ -69,8 +70,10 @@
             if (Math.abs(delta) < 8) return;
             if (delta > 0) {
                 nav.classList.add('-translate-y-full', 'lg:translate-y-0');
+                document.documentElement.setAttribute('data-navbar-hidden', 'true');
             } else {
                 nav.classList.remove('-translate-y-full', 'lg:translate-y-0');
+                document.documentElement.removeAttribute('data-navbar-hidden');
             }
             lastY = y;
         }

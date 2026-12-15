@@ -194,7 +194,7 @@ watch(
         :style="'--blog-card-id: blog-card-' + post.id"
     >
         <!-- Reading Progress Bar -->
-        <div class="fixed top-16 left-0 right-0 z-30 h-0.5 bg-base-content/10 pointer-events-none" aria-hidden="true">
+        <div class="fixed top-16 left-0 right-0 z-30 h-0.5 bg-base-content/10 pointer-events-none reading-progress-bar transition-transform duration-300 ease-out" aria-hidden="true">
             <div
                 class="h-full bg-accent origin-left transition-transform duration-75"
                 :style="{ transform: `scaleX(${scrollProgress})` }"

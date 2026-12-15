@@ -79,4 +79,52 @@ describe('Vue 3 SFC components & theme store', () => {
         themeStore.toggleTheme();
         expect(themeStore.currentTheme).toBe('nord');
     });
+
+    it('sets data-navbar-hidden on documentElement when scrolling down on mobile', async () => {
+        const router = makeTestRouter();
+        await router.push('/blog/posts/test/1');
+        await router.isReady();
+
+        const origInnerWidth = window.innerWidth;
+        const origScrollY = window.scrollY;
+        const origRaf = window.requestAnimationFrame;
+
+        window.innerWidth = 375;
+        Object.defineProperty(window, 'scrollY', { value: 0, writable: true, configurable: true });
+        window.requestAnimationFrame = (cb) => {
+            cb();
+            return 1;
+        };
+
+        const wrapper = mount(SiteNavbar, {
+            props: {
+                navigation: [{ title: 'Development', url: '/blog/posts' }],
+                currentTheme: 'dark',
+            },
+            global: {
+                plugins: [router],
+            },
+        });
+
+        try {
+            expect(document.documentElement.hasAttribute('data-navbar-hidden')).toBe(false);
+
+            window.scrollY = 150;
+            window.dispatchEvent(new Event('scroll'));
+            await wrapper.vm.$nextTick();
+
+            expect(document.documentElement.getAttribute('data-navbar-hidden')).toBe('true');
+
+            window.scrollY = 100;
+            window.dispatchEvent(new Event('scroll'));
+            await wrapper.vm.$nextTick();
+
+            expect(document.documentElement.hasAttribute('data-navbar-hidden')).toBe(false);
+        } finally {
+            wrapper.unmount();
+            window.innerWidth = origInnerWidth;
+            Object.defineProperty(window, 'scrollY', { value: origScrollY, writable: true, configurable: true });
+            window.requestAnimationFrame = origRaf;
+        }
+    });
 });

@@ -183,6 +183,13 @@ input::-ms-reveal {
     view-transition-name: main-navbar;
 }
 
+/* Keep the blog reading progress bar aligned with the mobile navbar as it slides out on scroll */
+@media (max-width: 1023px) {
+    html[data-navbar-hidden='true'] .reading-progress-bar {
+        transform: translateY(-4rem);
+    }
+}
+
 ::view-transition-group(main-navbar),
 ::view-transition-old(main-navbar),
 ::view-transition-new(main-navbar) {

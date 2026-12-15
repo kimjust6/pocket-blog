@@ -40,6 +40,19 @@ function onScroll() {
 }
 
 watch(
+    isHidden,
+    (hidden) => {
+        if (typeof document === 'undefined') return;
+        if (hidden) {
+            document.documentElement.setAttribute('data-navbar-hidden', 'true');
+        } else {
+            document.documentElement.removeAttribute('data-navbar-hidden');
+        }
+    },
+    { immediate: true }
+);
+
+watch(
     () => route.fullPath,
     () => {
         isHidden.value = false;
@@ -54,6 +67,9 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
     window.removeEventListener('scroll', onScroll);
+    if (typeof document !== 'undefined') {
+        document.documentElement.removeAttribute('data-navbar-hidden');
+    }
 });
 </script>
 
