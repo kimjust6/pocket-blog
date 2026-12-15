@@ -52,7 +52,7 @@ export function ensurePrismLoaded() {
 }
 
 export function enhanceCodeBlocks(container) {
-    const root = container || (typeof document !== 'undefined' ? document.querySelector('main.prose') : null);
+    const root = container || (typeof document !== 'undefined' ? document.querySelector('main .prose, main.prose') : null);
     if (!root) return;
     const pres = root.querySelectorAll('pre');
     if (pres.length === 0) return;
@@ -65,6 +65,17 @@ export function enhanceCodeBlocks(container) {
         if (pre.dataset.copyEnhanced) return;
         pre.dataset.copyEnhanced = 'true';
         pre.style.position = 'relative';
+
+        const codeEl = pre.querySelector('code');
+        const langClass = codeEl ? Array.from(codeEl.classList).find((c) => c.startsWith('language-')) : null;
+        const lang = langClass ? langClass.replace(/^language-/, '').trim() : '';
+        if (lang && lang !== 'none' && lang !== 'plaintext') {
+            const langLabel = document.createElement('span');
+            langLabel.className =
+                'absolute top-2.5 left-3.5 text-[11px] font-mono uppercase tracking-wider text-base-content/50 select-none pointer-events-none';
+            langLabel.textContent = lang;
+            pre.appendChild(langLabel);
+        }
 
         const copyBtn = document.createElement('button');
         copyBtn.type = 'button';

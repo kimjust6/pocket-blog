@@ -40,7 +40,7 @@ onBeforeUnmount(() => {
                 :current-theme="themeStore.currentTheme"
                 @toggle-theme="themeStore.toggleTheme()"
             />
-            <main id="main-content" tabindex="-1" class="prose max-w-none flex-1 pt-16">
+            <main id="main-content" tabindex="-1" class="flex-1 pt-16">
                 <router-view :key="$route.name || $route.path" />
             </main>
         </div>

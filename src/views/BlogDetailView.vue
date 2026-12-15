@@ -1,5 +1,5 @@
 <script setup>
-import { ref, shallowRef, watch } from 'vue';
+import { onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import NotFoundView from './NotFoundView.vue';
 import RouteErrorView from './RouteErrorView.vue';
@@ -27,6 +27,11 @@ const { loading, fetchError, runLoad } = useRouteLoader();
 const post = shallowRef(null);
 const notFound = ref(false);
 const detailSizes = IMAGE_SIZES.detail;
+const articleRef = ref(null);
+const scrollProgress = ref(0);
+const linkCopied = ref(false);
+const lightboxImage = ref(null);
+let copyTimer = null;
 
 function applyDetailEntry(entry) {
     const json = entry.data || {};
@@ -105,9 +110,73 @@ function onImageError(e) {
     applyImageFallback(e?.target);
 }
 
+function updateScrollProgress() {
+    if (typeof window === 'undefined' || !articleRef.value) {
+        scrollProgress.value = 0;
+        return;
+    }
+    const rect = articleRef.value.getBoundingClientRect();
+    const totalScrollable = rect.height - window.innerHeight;
+    if (totalScrollable <= 0) {
+        scrollProgress.value = 0;
+        return;
+    }
+    const scrolled = Math.max(0, -rect.top);
+    scrollProgress.value = Math.min(1, scrolled / totalScrollable);
+}
+
+function copyPostLink() {
+    if (typeof window === 'undefined' || !navigator.clipboard) return;
+    navigator.clipboard.writeText(window.location.href).then(() => {
+        linkCopied.value = true;
+        if (copyTimer) clearTimeout(copyTimer);
+        copyTimer = setTimeout(() => {
+            linkCopied.value = false;
+        }, 2000);
+    });
+}
+
+function scrollToTop() {
+    if (typeof window !== 'undefined') {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+}
+
+function openLightbox(img) {
+    if (img && img.src) {
+        lightboxImage.value = img;
+    }
+}
+
+function closeLightbox() {
+    lightboxImage.value = null;
+}
+
+function onKeydown(e) {
+    if (e.key === 'Escape' && lightboxImage.value) {
+        closeLightbox();
+    }
+}
+
+onMounted(() => {
+    window.addEventListener('scroll', updateScrollProgress, { passive: true });
+    window.addEventListener('keydown', onKeydown);
+    updateScrollProgress();
+});
+
+onBeforeUnmount(() => {
+    window.removeEventListener('scroll', updateScrollProgress);
+    window.removeEventListener('keydown', onKeydown);
+    if (copyTimer) clearTimeout(copyTimer);
+});
+
 watch(
     () => [props.isClimbing, route.fullPath],
-    () => loadPost(),
+    () => {
+        scrollProgress.value = 0;
+        lightboxImage.value = null;
+        loadPost();
+    },
     { immediate: true }
 );
 </script>
@@ -118,19 +187,29 @@ watch(
     <div v-else-if="loading && !post" class="bg-base-200 py-24 min-h-[calc(100vh-12.54rem)] flex justify-center items-start">
         <span class="loading loading-spinner loading-lg text-accent" role="status" aria-label="Loading post"></span>
     </div>
-    <div
+    <article
         v-else-if="post"
-        class="hero bg-base-200 py-12 min-h-[calc(100vh-12.54rem)] flex flex-col items-center justify-start blog-card-transition"
+        ref="articleRef"
+        class="hero bg-base-200 py-8 sm:py-12 min-h-[calc(100vh-12.54rem)] flex flex-col items-center justify-start blog-card-transition relative"
         :style="'--blog-card-id: blog-card-' + post.id"
     >
-        <div class="hero-content max-w-4xl 2xl:max-w-6xl flex flex-col w-full gap-0">
+        <!-- Reading Progress Bar -->
+        <div class="fixed top-16 left-0 right-0 z-30 h-0.5 bg-base-content/10 pointer-events-none" aria-hidden="true">
+            <div
+                class="h-full bg-accent origin-left transition-transform duration-75"
+                :style="{ transform: `scaleX(${scrollProgress})` }"
+            ></div>
+        </div>
+
+        <div class="hero-content max-w-5xl 2xl:max-w-6xl flex flex-col w-full gap-0">
             <img
                 v-if="post.imageUrl"
                 :src="post.imageUrl"
                 :srcset="post.imageSrcset || null"
                 :sizes="post.imageSrcset ? detailSizes : null"
                 @error="onImageError"
-                class="rounded-xl shadow-lg w-full h-auto max-h-96 2xl:max-h-[30rem] object-cover m-0 mb-6 blog-image-transition"
+                @click="openLightbox({ src: post.imageUrl, alt: post.coverImageAlt || post.title })"
+                class="rounded-xl shadow-lg w-full h-auto max-h-96 2xl:max-h-[30rem] object-cover m-0 mb-6 blog-image-transition cursor-zoom-in"
                 :style="'--blog-image-id: blog-image-' + post.id + '; aspect-ratio: 16/9;'"
                 :alt="post.coverImageAlt || post.title"
                 width="896"
@@ -139,21 +218,39 @@ watch(
                 decoding="async"
             />
 
-            <div class="w-full pt-4 sm:pt-6 pb-6 sm:pb-8 border-b border-base-content/10 flex flex-col gap-4">
-                <div class="flex flex-col items-center gap-1.5">
-                    <h1
-                        class="text-3xl sm:text-4xl md:text-5xl font-bold text-accent leading-tight blog-title-transition text-center m-0"
-                        :style="'--blog-title-id: blog-title-' + post.id"
-                    >
-                        {{ post.title }}
-                    </h1>
-                    <span
-                        v-if="post.readingTime"
-                        class="inline-flex sm:hidden items-center gap-1.5 text-xs text-base-content/70"
-                    >
-                        <AppIcon name="clock" />
-                        {{ post.readingTime }}
+            <header class="w-full pt-2 sm:pt-4 pb-6 sm:pb-8 border-b border-base-content/10 flex flex-col gap-4">
+                <h1
+                    class="text-3xl sm:text-4xl md:text-5xl font-bold text-base-content leading-tight blog-title-transition text-center sm:text-left m-0"
+                    :style="'--blog-title-id: blog-title-' + post.id"
+                >
+                    {{ post.title }}
+                </h1>
+
+                <div class="flex flex-wrap items-center justify-center sm:justify-start gap-x-3 gap-y-1.5 text-sm text-base-content/75">
+                    <span>
+                        {{ post.dateLabel }}
+                        <time v-if="post.dateIso" :datetime="post.dateIso" class="font-semibold text-base-content">
+                            {{ post.formattedDate }}
+                        </time>
+                        <span v-else class="font-semibold text-base-content">{{ post.formattedDate }}</span>
                     </span>
+                    <template v-if="post.formattedUpdated">
+                        <span aria-hidden="true">•</span>
+                        <span>
+                            Updated
+                            <time v-if="post.updatedIso" :datetime="post.updatedIso" class="font-semibold text-base-content">
+                                {{ post.formattedUpdated }}
+                            </time>
+                            <span v-else class="font-semibold text-base-content">{{ post.formattedUpdated }}</span>
+                        </span>
+                    </template>
+                    <template v-if="post.readingTime">
+                        <span aria-hidden="true">•</span>
+                        <span class="inline-flex items-center gap-1.5 text-base-content/75">
+                            <AppIcon name="clock" />
+                            {{ post.readingTime }}
+                        </span>
+                    </template>
                 </div>
 
                 <PostBadgeList
@@ -164,55 +261,79 @@ watch(
                     :stop-propagation="false"
                 />
 
-                <div class="flex flex-col gap-3 w-full text-sm text-base-content">
-                    <div class="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto">
+                <!-- Navigation & Share Bar -->
+                <div class="w-full flex flex-wrap items-center justify-between gap-2 pt-2">
+                    <div class="flex items-center gap-1.5">
                         <button
                             type="button"
                             @click="goBack"
-                            class="btn btn-outline btn-accent h-10 min-h-[40px] sm:btn-sm sm:min-h-[2rem] gap-2 rounded-full transition-all duration-200"
+                            class="btn btn-ghost btn-sm gap-1.5 rounded-full text-base-content/80 hover:text-base-content"
                         >
                             <AppIcon name="back" />
                             Back
                         </button>
                         <router-link
                             :to="post.backLink"
-                            class="btn btn-accent h-10 min-h-[40px] sm:btn-sm sm:min-h-[2rem] gap-2 rounded-full transition-all duration-200"
+                            class="btn btn-ghost btn-sm gap-1.5 rounded-full text-accent hover:bg-accent/10"
                         >
                             <AppIcon :name="post.isClimbing ? 'mountain' : 'code'" />
                             {{ post.backLabel }}
                         </router-link>
                     </div>
-                    <div class="flex items-center justify-between gap-4 w-full text-xs text-base-content/75">
-                        <span
-                            v-if="post.readingTime"
-                            class="hidden sm:inline-flex items-center gap-1.5 text-base-content/70"
-                        >
-                            <AppIcon name="clock" />
-                            {{ post.readingTime }}
-                        </span>
-                        <div class="text-right flex flex-col items-end gap-1 ml-auto">
-                            <div>
-                                {{ post.dateLabel }}:
-                                <time v-if="post.dateIso" :datetime="post.dateIso" class="font-semibold text-base-content">
-                                    {{ post.formattedDate }}
-                                </time>
-                                <span v-else class="font-semibold text-base-content">{{ post.formattedDate }}</span>
-                            </div>
-                            <div v-if="post.formattedUpdated">
-                                Updated:
-                                <time v-if="post.updatedIso" :datetime="post.updatedIso" class="font-semibold text-base-content">
-                                    {{ post.formattedUpdated }}
-                                </time>
-                                <span v-else class="font-semibold text-base-content">{{ post.formattedUpdated }}</span>
-                            </div>
-                        </div>
-                    </div>
+                    <button
+                        type="button"
+                        @click="copyPostLink"
+                        class="btn btn-ghost btn-sm gap-1.5 rounded-full text-base-content/80 hover:text-base-content"
+                        :aria-label="linkCopied ? 'Link copied' : 'Copy link to post'"
+                    >
+                        <AppIcon :name="linkCopied ? 'check' : 'copy'" :icon-class="linkCopied ? 'h-4 w-4 text-success' : 'h-4 w-4'" />
+                        <span class="hidden sm:inline">{{ linkCopied ? 'Copied' : 'Copy link' }}</span>
+                    </button>
                 </div>
-            </div>
+            </header>
 
-            <ProseContent :content="post.cleanContent" :secondary-content="post.cleanContent2 || ''" />
+            <ProseContent
+                :content="post.cleanContent"
+                :secondary-content="post.cleanContent2 || ''"
+                @image-click="openLightbox"
+            />
+
+            <div class="w-full flex justify-end pb-4">
+                <button
+                    type="button"
+                    @click="scrollToTop"
+                    class="btn btn-ghost btn-sm rounded-full gap-1.5 text-base-content/70 hover:text-base-content"
+                >
+                    ↑ Back to top
+                </button>
+            </div>
 
             <AdjacentPostsNav :prev-post="post.prevPost" :next-post="post.nextPost" :is-climbing="!!post.isClimbing" />
         </div>
-    </div>
+
+        <!-- Image Lightbox Modal -->
+        <div
+            v-if="lightboxImage"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Image preview"
+            class="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4 cursor-zoom-out"
+            @click="closeLightbox"
+        >
+            <button
+                type="button"
+                @click.stop="closeLightbox"
+                class="btn btn-circle btn-sm bg-base-100/20 border-none text-white hover:bg-base-100/40 absolute top-4 right-4"
+                aria-label="Close image preview"
+            >
+                <AppIcon name="close" />
+            </button>
+            <img
+                :src="lightboxImage.src"
+                :alt="lightboxImage.alt"
+                class="max-w-full max-h-[90vh] object-contain rounded-xl shadow-2xl cursor-default"
+                @click.stop
+            />
+        </div>
+    </article>
 </template>

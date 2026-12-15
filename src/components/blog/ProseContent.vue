@@ -8,6 +8,8 @@ const props = defineProps({
     secondaryContent: { type: String, default: '' },
 });
 
+const emit = defineEmits(['image-click']);
+
 const router = useRouter();
 const proseRef = ref(null);
 
@@ -23,6 +25,15 @@ onMounted(runEnhancements);
 watch(() => [props.content, props.secondaryContent], runEnhancements);
 
 function handleProseClick(event) {
+    const img = event.target?.closest ? event.target.closest('img') : null;
+    if (img && !img.closest('a')) {
+        emit('image-click', {
+            src: img.currentSrc || img.src,
+            alt: img.alt || '',
+        });
+        return;
+    }
+
     const anchor = event.target?.closest ? event.target.closest('a') : null;
     if (!anchor || !anchor.href) return;
     if (anchor.target === '_blank' || anchor.hasAttribute('download')) return;
@@ -48,11 +59,11 @@ function handleProseClick(event) {
 </script>
 
 <template>
-    <div ref="proseRef" class="w-full self-start backdrop-blur-md px-0 sm:px-4 lg:px-8 pt-6 pb-8 rounded-xl" @click="handleProseClick">
-        <div class="prose max-w-none text-base-content min-w-0 w-full font-normal leading-relaxed" v-html="content"></div>
+    <div ref="proseRef" class="w-full px-0 sm:px-4 pt-8 pb-8 rounded-xl" @click="handleProseClick">
+        <div class="prose max-w-none text-base-content min-w-0 w-full font-normal leading-relaxed prose-img:rounded-xl prose-img:cursor-zoom-in" v-html="content"></div>
         <div
             v-if="secondaryContent"
-            class="prose max-w-none text-base-content mt-6 min-w-0 w-full font-normal leading-relaxed"
+            class="prose max-w-none text-base-content mt-6 min-w-0 w-full font-normal leading-relaxed prose-img:rounded-xl prose-img:cursor-zoom-in"
             v-html="secondaryContent"
         ></div>
     </div>

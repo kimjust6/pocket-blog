@@ -232,19 +232,16 @@ input::-ms-reveal {
 .blog-image-transition {
     view-transition-name: var(--blog-image-id);
     contain: layout;
-    transition: filter 0.25s ease, opacity 0.25s ease;
-}
-
-.card .blog-image-transition {
-    filter: brightness(0.85);
+    transition: transform 0.3s ease, filter 0.25s ease, opacity 0.25s ease;
 }
 
 .group:hover .blog-image-transition {
-    will-change: filter, opacity;
+    will-change: transform, opacity;
 }
 
-.group:hover .card .blog-image-transition {
-    filter: brightness(0.92);
+.group:hover .card .blog-image-transition,
+.card.group:hover .blog-image-transition {
+    transform: scale(1.02);
 }
 
 .blog-title-transition {
@@ -259,14 +256,9 @@ input::-ms-reveal {
 }
 
 /* Card Hover Effects */
-.group:hover .blog-card-transition {
-    filter: brightness(0.98);
+.group:hover .blog-card-transition,
+.card.group:hover.blog-card-transition {
     box-shadow: 0 10px 25px -5px oklch(var(--bc) / 0.1), 0 4px 10px -2px oklch(var(--bc) / 0.05);
-}
-
-[data-theme="dark"] .group:hover .blog-card-transition,
-.dark .group:hover .blog-card-transition {
-    filter: brightness(0.92);
 }
 
 .group:hover .blog-image-transition {

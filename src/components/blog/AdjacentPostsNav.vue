@@ -27,7 +27,7 @@ const cards = computed(() => {
             <router-link
                 v-if="nav.item"
                 :to="nav.item.link"
-                class="w-full sm:w-80 card bg-base-100 hover:bg-base-200 border border-base-content/10 p-5 rounded-xl no-underline transition-all duration-200 group flex flex-col justify-between"
+                class="w-full sm:w-80 card bg-base-100/60 backdrop-blur-md hover:bg-base-200 border border-accent/30 shadow-md p-5 rounded-xl no-underline transition-all duration-200 group flex flex-col justify-between"
                 :class="nav.isRight ? 'sm:text-right' : ''"
             >
                 <span
