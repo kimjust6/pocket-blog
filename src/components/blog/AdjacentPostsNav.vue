@@ -38,7 +38,7 @@ const cards = computed(() => {
                     {{ nav.label }}
                     <AppIcon v-if="nav.isRight" name="next" />
                 </span>
-                <span class="text-base font-bold text-base-content group-hover:text-primary transition-colors duration-200 line-clamp-2">
+                <span class="text-base font-bold text-[#1B4368] dark:text-base-content group-hover:text-primary transition-colors duration-200 line-clamp-2">
                     {{ nav.item.title }}
                 </span>
                 <span class="text-xs text-base-content/60 mt-3">{{ nav.item.formattedDate }}</span>

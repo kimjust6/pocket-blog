@@ -220,7 +220,7 @@ watch(
 
             <header class="w-full pt-2 sm:pt-4 pb-6 sm:pb-8 border-b border-base-content/10 flex flex-col gap-4">
                 <h1
-                    class="text-3xl sm:text-4xl md:text-5xl font-bold text-base-content leading-tight blog-title-transition text-center sm:text-left m-0"
+                    class="text-3xl sm:text-4xl md:text-5xl font-bold text-base-content dark:text-accent leading-tight blog-title-transition text-center sm:text-left m-0"
                     :style="'--blog-title-id: blog-title-' + post.id"
                 >
                     {{ post.title }}
