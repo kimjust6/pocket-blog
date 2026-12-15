@@ -1,4 +1,5 @@
-<nav class="navbar glass-surface w-full fixed top-0 left-0 right-0 z-40 navbar-persistent"
+<nav id="site-navbar"
+    class="navbar glass-surface w-full fixed top-0 left-0 right-0 z-40 navbar-persistent transition-transform duration-300 ease-out"
     aria-label="Main Navigation">
     <div class="flex-none lg:hidden">
         <!-- hamburger icon -->
@@ -45,3 +46,40 @@
         </button>
     </div>
 </nav>
+<script>
+    (function () {
+        var nav = document.getElementById('site-navbar');
+        if (!nav) return;
+        var lastY = Math.max(0, window.scrollY || window.pageYOffset || 0);
+        var ticking = false;
+        function update() {
+            ticking = false;
+            if (!document.body.contains(nav)) {
+                window.removeEventListener('scroll', onScroll);
+                return;
+            }
+            var y = Math.max(0, window.scrollY || window.pageYOffset || 0);
+            var drawer = document.getElementById('my-drawer-3');
+            if (window.innerWidth >= 1024 || (drawer && drawer.checked) || y <= 64) {
+                nav.classList.remove('-translate-y-full', 'lg:translate-y-0');
+                lastY = y;
+                return;
+            }
+            var delta = y - lastY;
+            if (Math.abs(delta) < 8) return;
+            if (delta > 0) {
+                nav.classList.add('-translate-y-full', 'lg:translate-y-0');
+            } else {
+                nav.classList.remove('-translate-y-full', 'lg:translate-y-0');
+            }
+            lastY = y;
+        }
+        function onScroll() {
+            if (!ticking) {
+                ticking = true;
+                window.requestAnimationFrame(update);
+            }
+        }
+        window.addEventListener('scroll', onScroll, { passive: true });
+    })();
+</script>

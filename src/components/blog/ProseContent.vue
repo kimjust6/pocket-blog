@@ -48,7 +48,7 @@ function handleProseClick(event) {
 </script>
 
 <template>
-    <div ref="proseRef" class="w-full self-start backdrop-blur-md px-4 sm:px-8 pt-6 pb-8 rounded-xl" @click="handleProseClick">
+    <div ref="proseRef" class="w-full self-start backdrop-blur-md px-0 sm:px-4 lg:px-8 pt-6 pb-8 rounded-xl" @click="handleProseClick">
         <div class="prose max-w-none text-base-content min-w-0 w-full font-normal leading-relaxed" v-html="content"></div>
         <div
             v-if="secondaryContent"

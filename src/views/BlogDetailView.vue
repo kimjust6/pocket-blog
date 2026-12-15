@@ -139,58 +139,72 @@ watch(
                 decoding="async"
             />
 
-            <div class="w-full pt-6 pb-8 border-b border-base-content/10 flex flex-col gap-4">
-                <h1
-                    class="text-4xl md:text-5xl font-bold text-accent leading-tight blog-title-transition text-center mb-2"
-                    :style="'--blog-title-id: blog-title-' + post.id"
-                >
-                    {{ post.title }}
-                </h1>
+            <div class="w-full pt-4 sm:pt-6 pb-6 sm:pb-8 border-b border-base-content/10 flex flex-col gap-4">
+                <div class="flex flex-col items-center gap-1.5">
+                    <h1
+                        class="text-3xl sm:text-4xl md:text-5xl font-bold text-accent leading-tight blog-title-transition text-center m-0"
+                        :style="'--blog-title-id: blog-title-' + post.id"
+                    >
+                        {{ post.title }}
+                    </h1>
+                    <span
+                        v-if="post.readingTime"
+                        class="inline-flex sm:hidden items-center gap-1.5 text-xs text-base-content/70"
+                    >
+                        <AppIcon name="clock" />
+                        {{ post.readingTime }}
+                    </span>
+                </div>
 
                 <PostBadgeList
                     :badges="post.badges || []"
                     :item-is-climbing="!!post.isClimbing"
                     size-class="lg:badge-lg"
-                    wrap-class="flex flex-wrap gap-2"
+                    wrap-class="flex flex-wrap justify-center sm:justify-start gap-2"
                     :stop-propagation="false"
                 />
 
-                <div class="flex justify-between items-center w-full text-sm text-base-content flex-wrap gap-4">
-                    <div class="flex items-center gap-2 flex-wrap">
+                <div class="flex flex-col gap-3 w-full text-sm text-base-content">
+                    <div class="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto">
                         <button
                             type="button"
                             @click="goBack"
-                            class="btn btn-accent btn-sm gap-2 rounded-full transition-all duration-200"
+                            class="btn btn-outline btn-accent h-10 min-h-[40px] sm:btn-sm sm:min-h-[2rem] gap-2 rounded-full transition-all duration-200"
                         >
                             <AppIcon name="back" />
                             Back
                         </button>
-                        <router-link :to="post.backLink" class="btn btn-accent btn-sm gap-2 rounded-full transition-all duration-200">
+                        <router-link
+                            :to="post.backLink"
+                            class="btn btn-accent h-10 min-h-[40px] sm:btn-sm sm:min-h-[2rem] gap-2 rounded-full transition-all duration-200"
+                        >
                             <AppIcon :name="post.isClimbing ? 'mountain' : 'code'" />
                             {{ post.backLabel }}
                         </router-link>
                     </div>
-                    <div class="text-right flex flex-col items-end gap-1">
-                        <div>
-                            {{ post.dateLabel }}:
-                            <time v-if="post.dateIso" :datetime="post.dateIso">
-                                <strong>{{ post.formattedDate }}</strong>
-                            </time>
-                            <strong v-else>{{ post.formattedDate }}</strong>
-                            <template v-if="post.readingTime">
-                                <span class="mx-1 text-base-content/40">•</span>
-                                <span class="inline-flex items-center gap-1 text-xs opacity-75">
-                                    <AppIcon name="clock" />
-                                    {{ post.readingTime }}
-                                </span>
-                            </template>
-                        </div>
-                        <div v-if="post.formattedUpdated" class="text-xs text-base-content/70">
-                            Updated:
-                            <time v-if="post.updatedIso" :datetime="post.updatedIso">
-                                <strong>{{ post.formattedUpdated }}</strong>
-                            </time>
-                            <strong v-else>{{ post.formattedUpdated }}</strong>
+                    <div class="flex items-center justify-between gap-4 w-full text-xs text-base-content/75">
+                        <span
+                            v-if="post.readingTime"
+                            class="hidden sm:inline-flex items-center gap-1.5 text-base-content/70"
+                        >
+                            <AppIcon name="clock" />
+                            {{ post.readingTime }}
+                        </span>
+                        <div class="text-right flex flex-col items-end gap-1 ml-auto">
+                            <div>
+                                {{ post.dateLabel }}:
+                                <time v-if="post.dateIso" :datetime="post.dateIso" class="font-semibold text-base-content">
+                                    {{ post.formattedDate }}
+                                </time>
+                                <span v-else class="font-semibold text-base-content">{{ post.formattedDate }}</span>
+                            </div>
+                            <div v-if="post.formattedUpdated">
+                                Updated:
+                                <time v-if="post.updatedIso" :datetime="post.updatedIso" class="font-semibold text-base-content">
+                                    {{ post.formattedUpdated }}
+                                </time>
+                                <span v-else class="font-semibold text-base-content">{{ post.formattedUpdated }}</span>
+                            </div>
                         </div>
                     </div>
                 </div>

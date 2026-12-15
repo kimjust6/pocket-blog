@@ -1,4 +1,6 @@
 <script setup>
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { useRoute } from 'vue-router';
 import AppIcon from './AppIcon.vue';
 
 defineProps({
@@ -7,10 +9,60 @@ defineProps({
 });
 
 defineEmits(['toggle-theme']);
+
+const route = useRoute();
+const isHidden = ref(false);
+let lastScrollY = 0;
+let ticking = false;
+
+function updateNavbarVisibility() {
+    ticking = false;
+    const currentY = Math.max(0, window.scrollY || window.pageYOffset || 0);
+    const drawer = document.getElementById('my-drawer-3');
+    if (window.innerWidth >= 1024 || (drawer && drawer.checked) || currentY <= 64) {
+        isHidden.value = false;
+        lastScrollY = currentY;
+        return;
+    }
+
+    const delta = currentY - lastScrollY;
+    if (Math.abs(delta) < 8) return;
+
+    isHidden.value = delta > 0;
+    lastScrollY = currentY;
+}
+
+function onScroll() {
+    if (!ticking) {
+        ticking = true;
+        window.requestAnimationFrame(updateNavbarVisibility);
+    }
+}
+
+watch(
+    () => route.fullPath,
+    () => {
+        isHidden.value = false;
+        lastScrollY = Math.max(0, window.scrollY || window.pageYOffset || 0);
+    }
+);
+
+onMounted(() => {
+    lastScrollY = Math.max(0, window.scrollY || window.pageYOffset || 0);
+    window.addEventListener('scroll', onScroll, { passive: true });
+});
+
+onBeforeUnmount(() => {
+    window.removeEventListener('scroll', onScroll);
+});
 </script>
 
 <template>
-    <nav class="navbar glass-surface w-full fixed top-0 left-0 right-0 z-40 navbar-persistent" aria-label="Main Navigation">
+    <nav
+        class="navbar glass-surface w-full fixed top-0 left-0 right-0 z-40 navbar-persistent transition-transform duration-300 ease-out"
+        :class="{ '-translate-y-full lg:translate-y-0': isHidden }"
+        aria-label="Main Navigation"
+    >
         <div class="flex-none lg:hidden">
             <label
                 for="my-drawer-3"
