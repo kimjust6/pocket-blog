@@ -116,7 +116,7 @@
                                 <%- include('badges.ejs', { badges: heroPost.badges, isClimbing:
                                     heroPost.itemIsClimbing, sizeClass: 'lg:badge-lg' ,
                                     wrapClass: 'flex flex-wrap pb-4 gap-2' , stopPropagation: false }) %>
-                                    <p class="text-lg text-base-content mt-4 line-clamp-4">
+                                    <p class="text-lg text-base-content mt-4 line-clamp-4 grow-0">
                                         <%= heroPost.previewText %>
                                     </p>
                                     <div class="text-sm text-base-content/60 flex items-center gap-2 mt-2">
@@ -204,7 +204,7 @@
                                                                 sizeClass: 'badge-sm h-auto' ,
                                                                 wrapClass: 'flex flex-wrap gap-2' , stopPropagation:
                                                                 false }) %>
-                                                                <p class="text-sm text-base-content line-clamp-3">
+                                                                <p class="text-sm text-base-content line-clamp-3 grow-0">
                                                                     <%= blog.previewText %>
                                                                 </p>
                                                                 <div

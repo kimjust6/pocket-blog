@@ -76,7 +76,7 @@ function onImageError(e) {
                 size-class="badge-sm h-auto"
                 :stop-propagation="false"
             />
-            <p class="text-sm text-base-content line-clamp-3">{{ blog.previewText }}</p>
+            <p class="text-sm text-base-content line-clamp-3 grow-0">{{ blog.previewText }}</p>
             <div class="text-xs text-base-content/60 mt-auto pt-3 flex items-center gap-1.5">
                 <span>{{ blog.formattedDate }}</span>
                 <template v-if="blog.readingTime">

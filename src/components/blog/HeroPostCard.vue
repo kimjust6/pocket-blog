@@ -64,7 +64,7 @@ function onImageError(e) {
                     wrap-class="flex flex-wrap pb-4 gap-2"
                     :stop-propagation="false"
                 />
-                <p class="text-lg text-base-content mt-4 line-clamp-4">
+                <p class="text-lg text-base-content mt-4 line-clamp-4 grow-0">
                     {{ post.previewText }}
                 </p>
                 <div class="text-sm text-base-content/60 flex items-center gap-2 mt-2">

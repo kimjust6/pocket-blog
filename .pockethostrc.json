@@ -1,13 +1,7 @@
 {
-  "slug": "test",
-  "dir": ".",
-  "host": "test.jkim.win",
-  "port": 2222,
-  "httpUrl": "https://test.jkim.win",
-  "restart": true,
-  "clean": false,
-  "prune": true,
-  "skipBuild": false,
-  "skipDeps": false,
-  "includeEnv": false
+  "instance": "test",
+  "sftpHost": "192.168.68.71",
+  "sftpPort": 2222,
+  "controlPanelUrl": "https://pocket.jkim.win",
+  "includeEnv": true
 }
