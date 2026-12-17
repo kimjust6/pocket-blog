@@ -1,6 +1,7 @@
 /// <reference path="../pb_data/types.d.ts" />
 migrate((app) => {
   const collection = new Collection({
+    id: "pbc_1868599333",
     name: "climbing_logs",
     type: "base",
     fields: [

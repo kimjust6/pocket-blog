@@ -1,6 +1,16 @@
 /// <reference path="../pb_data/types.d.ts" />
 migrate((app) => {
-  const blogPosts = app.findCollectionByNameOrId("pbc_1367580905");
+  const findCollectionSafe = (namesOrIds) => {
+    for (const key of namesOrIds) {
+      try {
+        const col = app.findCollectionByNameOrId(key);
+        if (col) return col;
+      } catch (_) {}
+    }
+    return null;
+  };
+
+  const blogPosts = findCollectionSafe(["pbc_1367580905", "blog_posts", "blogposts"]);
   if (blogPosts) {
     const field = blogPosts.fields.getByName("coverImage");
     if (field) {
@@ -9,7 +19,7 @@ migrate((app) => {
     }
   }
 
-  const climbingPosts = app.findCollectionByNameOrId("pbc_1868599333");
+  const climbingPosts = findCollectionSafe(["pbc_1868599333", "climbing_posts", "climbing_logs"]);
   if (climbingPosts) {
     const field = climbingPosts.fields.getByName("coverImage");
     if (field) {
@@ -18,7 +28,17 @@ migrate((app) => {
     }
   }
 }, (app) => {
-  const blogPosts = app.findCollectionByNameOrId("pbc_1367580905");
+  const findCollectionSafe = (namesOrIds) => {
+    for (const key of namesOrIds) {
+      try {
+        const col = app.findCollectionByNameOrId(key);
+        if (col) return col;
+      } catch (_) {}
+    }
+    return null;
+  };
+
+  const blogPosts = findCollectionSafe(["pbc_1367580905", "blog_posts", "blogposts"]);
   if (blogPosts) {
     const field = blogPosts.fields.getByName("coverImage");
     if (field) {
@@ -27,7 +47,7 @@ migrate((app) => {
     }
   }
 
-  const climbingPosts = app.findCollectionByNameOrId("pbc_1868599333");
+  const climbingPosts = findCollectionSafe(["pbc_1868599333", "climbing_posts", "climbing_logs"]);
   if (climbingPosts) {
     const field = climbingPosts.fields.getByName("coverImage");
     if (field) {

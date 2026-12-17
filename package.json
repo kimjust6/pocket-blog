@@ -7,7 +7,7 @@
     "start": "npm run build && pocketbase serve --dir=pb_data --dev",
     "wsl": "wsl bash -c \"set -a && source .env && set +a && npm run dev\"",
     "build": "vite build",
-    "push2": "npm run build && node scripts/patch-phio.mjs && npx phio deploy my-blog -e pb_data \"pb_data/**/*\" \"pb_migrations/*.db*\" package.json bun.lock bun.lockb patches \"patches/**/*\" \"tests/**/*\"",
+    "push2": "npx -y @mletemps/pocket-cli@latest push",
     "push": "npm run build && node scripts/patch-phio.mjs && npx phio deploy mlt-blog -e pb_data \"pb_data/**/*\" \"pb_migrations/*.db*\" package.json bun.lock bun.lockb patches \"patches/**/*\" \"tests/**/*\"",
     "login": "npx phio login",
     "update": "pocketbase update",
@@ -34,6 +34,7 @@
     "justin kim"
   ],
   "devDependencies": {
+    "@mletemps/pocket-cli": "latest",
     "@tailwindcss/typography": "^0.5.16",
     "@vitejs/plugin-vue": "^5.2.4",
     "@vue/test-utils": "^2.6.0",

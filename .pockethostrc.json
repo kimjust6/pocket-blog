@@ -1,0 +1,13 @@
+{
+  "slug": "test",
+  "dir": ".",
+  "host": "test.jkim.win",
+  "port": 2222,
+  "httpUrl": "https://test.jkim.win",
+  "restart": true,
+  "clean": false,
+  "prune": true,
+  "skipBuild": false,
+  "skipDeps": false,
+  "includeEnv": false
+}

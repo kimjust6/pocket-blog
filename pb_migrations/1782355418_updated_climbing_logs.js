@@ -1,6 +1,11 @@
 /// <reference path="../pb_data/types.d.ts" />
 migrate((app) => {
-  const collection = app.findCollectionByNameOrId("pbc_1868599333")
+  let collection;
+  try {
+    collection = app.findCollectionByNameOrId("pbc_1868599333");
+  } catch (_) {
+    collection = app.findCollectionByNameOrId("climbing_logs");
+  }
 
   // update collection data
   unmarshal({
@@ -9,7 +14,12 @@ migrate((app) => {
 
   return app.save(collection)
 }, (app) => {
-  const collection = app.findCollectionByNameOrId("pbc_1868599333")
+  let collection;
+  try {
+    collection = app.findCollectionByNameOrId("pbc_1868599333");
+  } catch (_) {
+    collection = app.findCollectionByNameOrId("climbing_logs");
+  }
 
   // update collection data
   unmarshal({
