@@ -142,6 +142,15 @@ function scrollToTop() {
     }
 }
 
+function setScrollLocked(locked) {
+    if (typeof document === 'undefined') return;
+    const value = locked ? 'hidden' : '';
+    document.documentElement.style.overflow = value;
+    if (document.body) {
+        document.body.style.overflow = value;
+    }
+}
+
 function openLightbox(img) {
     if (img && img.src) {
         lightboxImage.value = img;
@@ -167,7 +176,12 @@ onMounted(() => {
 onBeforeUnmount(() => {
     window.removeEventListener('scroll', updateScrollProgress);
     window.removeEventListener('keydown', onKeydown);
+    setScrollLocked(false);
     if (copyTimer) clearTimeout(copyTimer);
+});
+
+watch(lightboxImage, (img) => {
+    setScrollLocked(Boolean(img));
 });
 
 watch(
@@ -317,7 +331,7 @@ watch(
             role="dialog"
             aria-modal="true"
             aria-label="Image preview"
-            class="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4 cursor-zoom-out"
+            class="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4 cursor-zoom-out overscroll-contain"
             @click="closeLightbox"
         >
             <button

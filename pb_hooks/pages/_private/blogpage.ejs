@@ -197,7 +197,7 @@
 
                 <!-- Image Lightbox Modal -->
                 <div id="ssr-lightbox" role="dialog" aria-modal="true" aria-label="Image preview"
-                    class="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm hidden items-center justify-center p-4 cursor-zoom-out">
+                    class="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm hidden items-center justify-center p-4 cursor-zoom-out overscroll-contain">
                     <button type="button" id="ssr-lightbox-close"
                         class="btn btn-circle btn-sm bg-base-100/20 border-none text-white hover:bg-base-100/40 absolute top-4 right-4"
                         aria-label="Close image preview">
@@ -226,10 +226,18 @@
                     var lightboxImg = document.getElementById('ssr-lightbox-img');
                     var closeBtn = document.getElementById('ssr-lightbox-close');
                     if (root && lightbox && lightboxImg) {
+                        var setScrollLocked = function (locked) {
+                            var value = locked ? 'hidden' : '';
+                            document.documentElement.style.overflow = value;
+                            if (document.body) {
+                                document.body.style.overflow = value;
+                            }
+                        };
                         var closeLightbox = function () {
                             lightbox.classList.add('hidden');
                             lightbox.classList.remove('flex');
                             lightboxImg.src = '';
+                            setScrollLocked(false);
                         };
                         root.addEventListener('click', function (e) {
                             var target = e.target;
@@ -240,6 +248,7 @@
                             lightboxImg.alt = target.alt || '';
                             lightbox.classList.remove('hidden');
                             lightbox.classList.add('flex');
+                            setScrollLocked(true);
                         });
                         lightbox.addEventListener('click', function (e) {
                             if (e.target === lightbox || e.target === closeBtn || (closeBtn && closeBtn.contains(e.target))) {

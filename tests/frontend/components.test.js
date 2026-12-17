@@ -4,6 +4,8 @@ import { createPinia, setActivePinia } from 'pinia';
 import { createRouter, createMemoryHistory } from 'vue-router';
 import PostGridCard from '../../src/components/blog/PostGridCard.vue';
 import SiteNavbar from '../../src/components/layout/SiteNavbar.vue';
+import BlogDetailView from '../../src/views/BlogDetailView.vue';
+import { useFeedStore } from '../../src/stores/feed';
 import { useThemeStore } from '../../src/stores/theme';
 
 function makeTestRouter() {
@@ -125,6 +127,70 @@ describe('Vue 3 SFC components & theme store', () => {
             window.innerWidth = origInnerWidth;
             Object.defineProperty(window, 'scrollY', { value: origScrollY, writable: true, configurable: true });
             window.requestAnimationFrame = origRaf;
+        }
+    });
+
+    it('disables page scroll when BlogDetailView lightbox is open and restores on close', async () => {
+        const router = makeTestRouter();
+        await router.push('/blog/posts/test-post/post-1');
+        await router.isReady();
+
+        const scriptEl = document.createElement('script');
+        scriptEl.id = 'initial-route-data';
+        scriptEl.type = 'application/json';
+        scriptEl.textContent = JSON.stringify({
+            type: 'post-detail',
+            post: {
+                id: 'post-1',
+                title: 'Test Post',
+                isClimbing: false,
+                imageUrl: '/api/files/blog/post-1/cover.webp',
+                coverImageAlt: 'Cover image',
+                formattedDate: 'Dec 17, 2026',
+                readingTime: '2 min read',
+                badges: [],
+                content1: '<p>Hello world</p>',
+                content2: '',
+                backLink: '/blog/posts',
+            },
+            pageTitle: 'Test Post',
+        });
+        document.head.appendChild(scriptEl);
+        useFeedStore();
+
+        const wrapper = mount(BlogDetailView, {
+            props: { isClimbing: false },
+            global: {
+                plugins: [router],
+            },
+        });
+
+        try {
+            await wrapper.vm.$nextTick();
+
+            expect(document.documentElement.style.overflow).toBe('');
+            expect(document.body.style.overflow).toBe('');
+
+            const coverImg = wrapper.find('img[alt="Cover image"]');
+            expect(coverImg.exists()).toBe(true);
+            await coverImg.trigger('click');
+            await wrapper.vm.$nextTick();
+
+            expect(wrapper.find('[role="dialog"][aria-label="Image preview"]').exists()).toBe(true);
+            expect(document.documentElement.style.overflow).toBe('hidden');
+            expect(document.body.style.overflow).toBe('hidden');
+
+            window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+            await wrapper.vm.$nextTick();
+
+            expect(wrapper.find('[role="dialog"][aria-label="Image preview"]').exists()).toBe(false);
+            expect(document.documentElement.style.overflow).toBe('');
+            expect(document.body.style.overflow).toBe('');
+        } finally {
+            wrapper.unmount();
+            scriptEl.remove();
+            document.documentElement.style.overflow = '';
+            document.body.style.overflow = '';
         }
     });
 });
