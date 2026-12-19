@@ -8,7 +8,7 @@
     "wsl": "wsl bash -c \"set -a && source .env && set +a && npm run dev\"",
     "build": "vite build",
     "push2": "npx -y @mletemps/pocket-cli@latest push",
-    "push": "npm run build && node scripts/patch-phio.mjs && npx phio deploy mlt-blog -e pb_data \"pb_data/**/*\" \"pb_migrations/*.db*\" package.json bun.lock bun.lockb patches \"patches/**/*\" \"tests/**/*\"",
+    "push": "npm run build && pockethost deploy -e \"pb_migrations/*.db*\" --restart",
     "login": "npx phio login",
     "update": "pocketbase update",
     "typegen": "node scripts/typegen.mjs",

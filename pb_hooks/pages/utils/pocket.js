@@ -270,23 +270,26 @@ function getSitemapPosts(isClimbing = false) {
         id: '',
         title: '',
         coverImage: '',
-        coverImageAlt: '',
         updated: '',
         created: '',
     }
-    if (isClimbing) modelShape.date = ''
+    if (isClimbing) {
+        modelShape.date = ''
+    } else {
+        modelShape.coverImageAlt = ''
+    }
 
     const rows = arrayOf(new DynamicModel(modelShape))
     const selectCols = isClimbing
-        ? ['id', 'title', 'coverImage', 'coverImageAlt', 'date', 'updated', 'created']
+        ? ['id', 'title', 'coverImage', 'date', 'updated', 'created']
         : ['id', 'title', 'coverImage', 'coverImageAlt', 'updated', 'created']
-    const orderExpr = isClimbing ? 'date DESC, created DESC' : 'updated DESC, created DESC'
+    const orderCols = isClimbing ? ['date DESC', 'created DESC'] : ['updated DESC', 'created DESC']
 
     $app.db()
         .select(...selectCols)
         .from(cfg.tableName)
         .where($dbx.exp('isDeleted = 0'))
-        .orderBy(orderExpr)
+        .orderBy(...orderCols)
         .all(rows)
 
     return (rows || []).map((r) => ({

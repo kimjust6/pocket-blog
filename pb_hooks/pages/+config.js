@@ -9,17 +9,7 @@ module.exports = function (api) {
                 },
             },
             'pocketpages-plugin-ejs',
-            {
-                name: 'status-responder',
-                fn: () => ({
-                    name: 'status-responder',
-                    onResponse: ({ content, api }) => {
-                        const status = api.status || api.data?.status || 200;
-                        api.response.html(status, content);
-                        return true;
-                    },
-                }),
-            },
+            `${__hooks}/pages/utils/status-responder.js`,
         ],
         debug:
             (typeof $app !== 'undefined' && typeof $app.isDev === 'function' && $app.isDev()) ||
