@@ -1,5 +1,5 @@
 <script setup>
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import AppIcon from '../layout/AppIcon.vue';
 
@@ -12,10 +12,14 @@ const props = defineProps({
     maxTags: { type: Number, default: 0 },
 });
 
+const expanded = ref(false);
+
 const visibleBadges = computed(() =>
-    props.maxTags > 0 ? props.badges.slice(0, props.maxTags) : props.badges
+    props.maxTags > 0 && !expanded.value ? props.badges.slice(0, props.maxTags) : props.badges
 );
-const hiddenCount = computed(() => Math.max(0, props.badges.length - visibleBadges.value.length));
+const hiddenCount = computed(() =>
+    expanded.value ? 0 : Math.max(0, props.badges.length - visibleBadges.value.length)
+);
 
 const router = useRouter();
 
@@ -64,6 +68,13 @@ function onBadgeClick(badge) {
         </template>
         <span
             v-if="hiddenCount > 0"
+            role="button"
+            tabindex="0"
+            aria-expanded="false"
+            :aria-label="`Show ${hiddenCount} more tag${hiddenCount === 1 ? '' : 's'}`"
+            @click.prevent.stop="expanded = true"
+            @keydown.enter.prevent.stop="expanded = true"
+            @keydown.space.prevent.stop="expanded = true"
             class="badge tag-pill opacity-75"
             :class="sizeClass"
             :title="`${hiddenCount} more tag${hiddenCount === 1 ? '' : 's'}`"
