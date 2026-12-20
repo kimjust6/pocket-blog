@@ -21,7 +21,7 @@ function onImageError(e) {
             class="card w-full lg:card-side glass-card shadow-2xl lg:shadow-xl blog-card-transition overflow-hidden rounded-xl relative group"
             :style="'--blog-card-id: blog-card-' + post.id"
         >
-            <div v-if="post.heroImageUrl" class="lg:w-1/2 relative">
+            <div v-if="post.heroImageUrl" class="lg:w-1/2 relative bg-base-100/60 backdrop-blur-md dark:bg-black/40 dark:backdrop-blur-none border-b lg:border-b-0 lg:border-r border-secondary/20">
                 <figure class="w-full h-full m-0 rounded-t-lg lg:rounded-t-none lg:rounded-l-lg overflow-hidden">
                     <img
                         :src="post.heroImageUrl"
