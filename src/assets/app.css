@@ -395,6 +395,28 @@ video {
     padding-top: 2.25rem !important;
 }
 
+/* Stand-out link styling in blog and climbing post content */
+.prose a {
+    @apply text-primary font-medium underline decoration-primary/60 underline-offset-2 transition-colors duration-150;
+}
+
+.prose a:hover {
+    @apply text-secondary decoration-secondary;
+}
+
+/* Section heading hierarchy in blog and climbing post content */
+.prose h2 {
+    @apply text-2xl font-bold text-secondary mt-8 mb-1.5 no-underline;
+}
+
+.prose h2 + * {
+    @apply mt-0;
+}
+
+.prose h3 {
+    @apply text-xl font-semibold text-base-content mt-6 mb-3;
+}
+
 /* Morph hamburger SVG into close icon when mobile drawer is open */
 .hamburger-btn {
     -webkit-tap-highlight-color: transparent;
