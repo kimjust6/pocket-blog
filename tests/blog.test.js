@@ -17,6 +17,7 @@ const {
     buildLayoutContext,
 } = require("../pb_hooks/pages/utils/blog.js");
 const { applySinglePostMetadata } = require("../pb_hooks/pages/utils/seo.js");
+const { isClimbingRecord } = require("../pb_hooks/pages/utils/pocket.js");
 
 function makeRecord(id, fields, collectionName = "blog_posts") {
     return {
@@ -180,6 +181,17 @@ describe("blog format & view-model helpers", () => {
         assert.equal(normClimb.postType, "climbing");
         assert.equal(normClimb.isClimbing, true);
         assert.equal(normClimb.location, "Basecamp");
+
+        // PocketBase JSVM records expose collection() as a method rather than a plain object
+        const jsvmClimbRec = {
+            id: "c3",
+            collection: () => ({ id: "col_climb", name: "climbing_posts" }),
+            getString: (k) => ({ title: "No Type", content: "<p>Solo</p>", date: "2026-12-03" }[k] || ""),
+        };
+        assert.equal(isClimbingRecord(jsvmClimbRec), true);
+        const normJsvmClimb = normalizePostRecord(jsvmClimbRec);
+        assert.equal(normJsvmClimb.isClimbing, true);
+        assert.equal(normJsvmClimb.leadContent, "<p>Solo</p>");
     });
 
     it("supports dependency injection in prepareBlogSingleViewData without global $app", () => {

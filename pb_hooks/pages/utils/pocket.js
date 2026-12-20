@@ -310,7 +310,10 @@ function getSitemapPosts(isClimbing = false) {
  */
 function isClimbingRecord(record) {
     if (!record) return false
-    if (record.collectionName === 'climbing_posts' || record.collection?.name === 'climbing_posts') return true
+    const colName = typeof record.collection === 'function'
+        ? record.collection()?.name
+        : record.collection?.name
+    if (record.collectionName === 'climbing_posts' || colName === 'climbing_posts') return true
     if (typeof record.getString === 'function' && !!record.getString('climbType')) return true
     return false
 }
@@ -416,8 +419,12 @@ function getAdjacentPosts(currentRecord, isClimbing = false) {
                 .newQuery(
                     `SELECT id, title, ${sortField}, created FROM ${cfg.tableName}
                      WHERE isDeleted = 0 AND id != {:id}
-                       AND (${dateExpr} ${op} {:date} OR (${dateExpr} = {:date} AND created ${op} {:created}))
-                     ORDER BY ${dateExpr} ${dir}, created ${dir}
+                       AND (
+                         ${dateExpr} ${op} {:date}
+                         OR (${dateExpr} = {:date} AND created ${op} {:created})
+                         OR (${dateExpr} = {:date} AND created = {:created} AND id ${op} {:id})
+                       )
+                     ORDER BY ${dateExpr} ${dir}, created ${dir}, id ${dir}
                      LIMIT 1`
                 )
                 .bind({ id: currentId, date: dateVal, created: currentCreated })

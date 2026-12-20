@@ -68,10 +68,10 @@ export const useFeedStore = defineStore('feed', () => {
         return requestPromise;
     }
 
-    async function loadMoreHome(currentSnapshot, query = {}) {
+    async function loadMoreHome(currentSnapshot, query = {}, signal) {
         const nextPage = (currentSnapshot.infinitePage || 1) + 1;
         const activeQ = currentSnapshot.data?.rawQuery || '';
-        const json = await fetchMoreHomePostsApi(nextPage, activeQ);
+        const json = await fetchMoreHomePostsApi(nextPage, activeQ, signal);
         if (!json) {
             return { items: [], nextPage, hasMore: false };
         }

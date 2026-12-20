@@ -52,6 +52,26 @@ self.addEventListener('activate', (event) => {
     );
 });
 
+function cacheFirst(request, cacheName, onCached) {
+    return caches.match(request).then((cached) => {
+        if (cached) return cached;
+        return fetch(request)
+            .then((networkResponse) => {
+                if (networkResponse && networkResponse.status === 200) {
+                    const responseClone = networkResponse.clone();
+                    caches.open(cacheName).then((cache) => {
+                        const putPromise = cache.put(request, responseClone);
+                        if (typeof onCached === 'function') {
+                            putPromise.then(onCached);
+                        }
+                    });
+                }
+                return networkResponse;
+            })
+            .catch(() => new Response('Offline', { status: 503, statusText: 'Service Unavailable' }));
+    });
+}
+
 // Fetch: Only cache immutable static assets and images. Never intercept or cache HTML pages.
 self.addEventListener('fetch', (event) => {
     const request = event.request;
@@ -79,18 +99,7 @@ self.addEventListener('fetch', (event) => {
 
     // 1. Immutable Hashed Vite Bundles (/assets/assets/*.js|css) -> Cache-First
     if (url.pathname.startsWith('/assets/assets/') && (url.pathname.endsWith('.css') || url.pathname.endsWith('.js'))) {
-        event.respondWith(
-            caches.match(request).then((cached) => {
-                if (cached) return cached;
-                return fetch(request).then((networkResponse) => {
-                    if (networkResponse && networkResponse.status === 200) {
-                        const responseClone = networkResponse.clone();
-                        caches.open(STATIC_CACHE).then((cache) => cache.put(request, responseClone));
-                    }
-                    return networkResponse;
-                });
-            })
-        );
+        event.respondWith(cacheFirst(request, STATIC_CACHE));
         return;
     }
 
@@ -114,29 +123,18 @@ self.addEventListener('fetch', (event) => {
         return;
     }
 
-    // 2. Immutable Static Assets (Fonts, Icons, Manifest) -> Cache-First
+    // 3. Immutable Static Assets (Fonts, Icons, Manifest) -> Cache-First
     if (
         url.pathname.endsWith('.woff2') ||
         url.pathname.endsWith('.svg') ||
         url.pathname.endsWith('.ico') ||
         url.pathname.endsWith('.webmanifest')
     ) {
-        event.respondWith(
-            caches.match(request).then((cached) => {
-                if (cached) return cached;
-                return fetch(request).then((networkResponse) => {
-                    if (networkResponse && networkResponse.status === 200) {
-                        const responseClone = networkResponse.clone();
-                        caches.open(STATIC_CACHE).then((cache) => cache.put(request, responseClone));
-                    }
-                    return networkResponse;
-                });
-            })
-        );
+        event.respondWith(cacheFirst(request, STATIC_CACHE));
         return;
     }
 
-    // 2. Images (PocketBase /api/files/* and media) -> Cache-First with Runtime Caching
+    // 4. Images (PocketBase /api/files/* and media) -> Cache-First with Runtime Caching
     if (
         url.pathname.startsWith('/api/files/') ||
         url.pathname.endsWith('.webp') ||
@@ -145,18 +143,7 @@ self.addEventListener('fetch', (event) => {
         url.pathname.endsWith('.jpeg')
     ) {
         event.respondWith(
-            caches.match(request).then((cached) => {
-                if (cached) return cached;
-                return fetch(request).then((networkResponse) => {
-                    if (networkResponse && networkResponse.status === 200) {
-                        const responseClone = networkResponse.clone();
-                        caches.open(IMAGES_CACHE).then((cache) => {
-                            cache.put(request, responseClone).then(() => trimCache(IMAGES_CACHE, MAX_IMAGE_CACHE_ENTRIES));
-                        });
-                    }
-                    return networkResponse;
-                });
-            })
+            cacheFirst(request, IMAGES_CACHE, () => trimCache(IMAGES_CACHE, MAX_IMAGE_CACHE_ENTRIES))
         );
         return;
     }

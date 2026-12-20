@@ -430,11 +430,14 @@ function resolvePostImageSrcset(record) {
  */
 function normalizePostRecord(record, typeOrBool) {
     if (!record) return null;
+    const colName = typeof record.collection === "function"
+        ? record.collection()?.name
+        : record.collection?.name;
     const postType = resolvePostType(
         typeOrBool !== undefined
             ? typeOrBool
             : record.collectionName === "climbing_posts" ||
-              record.collection?.name === "climbing_posts" ||
+              colName === "climbing_posts" ||
               (typeof record.getString === "function" && !!record.getString("climbType"))
     );
     const isClimbing = postType === "climbing";

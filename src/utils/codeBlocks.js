@@ -95,7 +95,7 @@ export function enhanceCodeBlocks(container) {
                     setTimeout(() => {
                         setCopyIcon(copyBtn, 'copy');
                     }, 2000);
-                });
+                }).catch(() => {});
             }
         });
 

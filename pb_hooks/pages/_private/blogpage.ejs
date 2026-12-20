@@ -115,7 +115,7 @@
                                                                 </a>
                                                             </div>
                                                             <button type="button" id="copy-post-link-btn"
-                                                                onclick="if (navigator.clipboard) { navigator.clipboard.writeText(window.location.href).then(() => { const label = this.querySelector('[data-copy-label]'); const copyIcon = this.querySelector('[data-icon-copy]'); const checkIcon = this.querySelector('[data-icon-check]'); if (label) label.textContent = 'Copied'; if (copyIcon) copyIcon.classList.add('hidden'); if (checkIcon) checkIcon.classList.remove('hidden'); setTimeout(() => { if (label) label.textContent = 'Copy link'; if (copyIcon) copyIcon.classList.remove('hidden'); if (checkIcon) checkIcon.classList.add('hidden'); }, 2000); }); }"
+                                                                onclick="if (navigator.clipboard) { navigator.clipboard.writeText(window.location.href).then(() => { const label = this.querySelector('[data-copy-label]'); const copyIcon = this.querySelector('[data-icon-copy]'); const checkIcon = this.querySelector('[data-icon-check]'); if (label) label.textContent = 'Copied'; if (copyIcon) copyIcon.classList.add('hidden'); if (checkIcon) checkIcon.classList.remove('hidden'); setTimeout(() => { if (label) label.textContent = 'Copy link'; if (copyIcon) copyIcon.classList.remove('hidden'); if (checkIcon) checkIcon.classList.add('hidden'); }, 2000); }).catch(() => {}); }"
                                                                 class="btn btn-ghost btn-sm gap-1.5 rounded-full text-base-content/80 hover:text-base-content"
                                                                 aria-label="Copy link to post">
                                                                 <span data-icon-copy><%- include('icon.ejs', {
@@ -211,8 +211,13 @@
                 (function () {
                     var root = document.getElementById('blog-article-root');
                     var fill = document.getElementById('reading-progress-fill');
+                    var updateProgress = null;
                     if (root && fill) {
-                        var updateProgress = function () {
+                        updateProgress = function () {
+                            if (!document.body.contains(root)) {
+                                window.removeEventListener('scroll', updateProgress);
+                                return;
+                            }
                             var rect = root.getBoundingClientRect();
                             var total = rect.height - window.innerHeight;
                             var pct = total > 0 ? Math.min(1, Math.max(0, -rect.top / total)) : 0;
@@ -225,14 +230,15 @@
                     var lightbox = document.getElementById('ssr-lightbox');
                     var lightboxImg = document.getElementById('ssr-lightbox-img');
                     var closeBtn = document.getElementById('ssr-lightbox-close');
+                    var onKeydown = null;
+                    var setScrollLocked = function (locked) {
+                        var value = locked ? 'hidden' : '';
+                        document.documentElement.style.overflow = value;
+                        if (document.body) {
+                            document.body.style.overflow = value;
+                        }
+                    };
                     if (root && lightbox && lightboxImg) {
-                        var setScrollLocked = function (locked) {
-                            var value = locked ? 'hidden' : '';
-                            document.documentElement.style.overflow = value;
-                            if (document.body) {
-                                document.body.style.overflow = value;
-                            }
-                        };
                         var closeLightbox = function () {
                             lightbox.classList.add('hidden');
                             lightbox.classList.remove('flex');
@@ -255,11 +261,27 @@
                                 closeLightbox();
                             }
                         });
-                        document.addEventListener('keydown', function (e) {
+                        onKeydown = function (e) {
+                            if (!document.body.contains(root)) {
+                                document.removeEventListener('keydown', onKeydown);
+                                return;
+                            }
                             if (e.key === 'Escape' && !lightbox.classList.contains('hidden')) {
                                 closeLightbox();
                             }
+                        };
+                        document.addEventListener('keydown', onKeydown);
+                    }
+                    if (root && typeof MutationObserver !== 'undefined') {
+                        var cleanupObserver = new MutationObserver(function () {
+                            if (!document.body.contains(root)) {
+                                if (updateProgress) window.removeEventListener('scroll', updateProgress);
+                                if (onKeydown) document.removeEventListener('keydown', onKeydown);
+                                setScrollLocked(false);
+                                cleanupObserver.disconnect();
+                            }
                         });
+                        cleanupObserver.observe(document.getElementById('app') || document.body, { childList: true, subtree: true });
                     }
                 })();
             </script>

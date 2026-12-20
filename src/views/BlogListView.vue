@@ -1,5 +1,5 @@
 <script setup>
-import { computed, nextTick, ref, shallowRef, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import HeroSection from '../components/blog/HeroSection.vue';
 import HeroPostCard from '../components/blog/HeroPostCard.vue';
@@ -34,6 +34,16 @@ const extraPosts = ref([]);
 const infinitePage = ref(1);
 const loadingMore = ref(false);
 const hasMore = ref(false);
+let loadMoreController = null;
+
+function abortLoadMore() {
+    if (loadMoreController) {
+        loadMoreController.abort();
+        loadMoreController = null;
+    }
+}
+
+onBeforeUnmount(abortLoadMore);
 
 const isHomepage = computed(() => props.section === 'home');
 const isClimbing = computed(() => props.section === 'climbing');
@@ -58,12 +68,17 @@ const { setup: setupObserver, disconnect: disconnectObserver } = useInfiniteScro
 
 async function loadMore() {
     if (loadingMore.value || !hasMore.value || !isHomepage.value) return;
+    abortLoadMore();
+    const controller = new AbortController();
+    loadMoreController = controller;
     loadingMore.value = true;
     try {
         const result = await feedStore.loadMoreHome(
             { data: payload.value, infinitePage: infinitePage.value },
-            route.query
+            route.query,
+            controller.signal
         );
+        if (controller.signal.aborted) return;
         if (result.items.length > 0) {
             const seenIds = new Set();
             if (heroPost.value?.id) seenIds.add(heroPost.value.id);
@@ -86,11 +101,19 @@ async function loadMore() {
             hasMore.value = false;
         }
     } catch (err) {
+        if (err && err.name === 'AbortError') return;
         console.error('Error loading more posts:', err);
         hasMore.value = false;
     } finally {
+        if (loadMoreController === controller) {
+            loadMoreController = null;
+        }
         loadingMore.value = false;
-        if (!hasMore.value) disconnectObserver();
+        if (!hasMore.value) {
+            disconnectObserver();
+        } else {
+            nextTick(() => setupObserver());
+        }
     }
 }
 
@@ -120,6 +143,7 @@ function applyPayload(data, snapshot) {
 }
 
 function loadRouteData() {
+    abortLoadMore();
     return runLoad({
         onBefore: disconnectObserver,
         tryHydrate: () => {
@@ -153,7 +177,11 @@ function performSearch(queryText, isManual = false) {
     const currentQuery = (route.query.query || '').trim();
     if (trimmed === currentQuery) return;
 
-    const queryObj = trimmed ? { query: trimmed } : {};
+    const queryObj = {};
+    if (trimmed) queryObj.query = trimmed;
+    if (isClimbing.value && route.query.climbType) {
+        queryObj.climbType = String(route.query.climbType);
+    }
     if (isManual) {
         router.push({ path: basePath.value, query: queryObj });
     } else {
@@ -177,7 +205,10 @@ function clearSearch() {
         searchBarRef.value.focusInput();
     }
     if (route.query.query) {
-        router.replace({ path: basePath.value });
+        const queryObj = isClimbing.value && route.query.climbType
+            ? { climbType: String(route.query.climbType) }
+            : {};
+        router.replace({ path: basePath.value, query: queryObj });
     }
 }
 

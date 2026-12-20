@@ -142,7 +142,7 @@ function copyPostLink() {
         copyTimer = setTimeout(() => {
             linkCopied.value = false;
         }, 2000);
-    });
+    }).catch(() => {});
 }
 
 function scrollToTop() {
