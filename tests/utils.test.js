@@ -42,6 +42,26 @@ describe("format helpers", () => {
         assert.equal(extractPreviewText(html), "Hello & welcome world.");
     });
 
+    it("skips any leading text styling tags and starts at regular text", () => {
+        assert.equal(extractPreviewText("<p><em>Italic lead:</em> Regular text here.</p>"), "Regular text here.");
+        assert.equal(extractPreviewText("<p><i>Note</i>: Regular text.</p>"), "Regular text.");
+        assert.equal(extractPreviewText("<p><u>Underlined</u> Regular text.</p>"), "Regular text.");
+        assert.equal(extractPreviewText("<p><s>Struck</s> <del>Deleted</del> Regular text.</p>"), "Regular text.");
+        assert.equal(extractPreviewText("<p><mark>Highlighted</mark> <code>code()</code> Regular text.</p>"), "Regular text.");
+        assert.equal(
+            extractPreviewText('<p><span style="text-decoration: underline;">Styled span:</span> Regular text.</p>'),
+            "Regular text."
+        );
+        assert.equal(
+            extractPreviewText("<p><strong>Bold</strong></p><p><em>Italic</em></p><p>Regular paragraph.</p>"),
+            "Regular paragraph."
+        );
+        assert.equal(
+            extractPreviewText("<p>Regular <strong>inline bold</strong> stays.</p>"),
+            "Regular inline bold stays."
+        );
+    });
+
     it("rewrites YouTube iframes to youtube-nocookie with responsive styles", () => {
         const out = toNoCookie('<iframe width="560" height="315" src="https://www.youtube.com/embed/abc"></iframe>');
         assert.match(out, /https:\/\/www\.youtube-nocookie\.com\/embed\/abc/);

@@ -149,9 +149,9 @@ function extractPreviewText(html) {
     let prev = "";
     while (clean !== prev) {
         prev = clean;
-        clean = clean.replace(/^\s*<h[1-6][^>]*>[\s\S]*?<\/h[1-6]>/gi, "");
+        clean = clean.replace(/^\s*(?:<\/?(?:p|div|br)\b[^>]*>\s*)*<h[1-6]\b[^>]*>[\s\S]*?<\/h[1-6]>/i, "");
         clean = clean.replace(
-            /^\s*(?:<p[^>]*>\s*)?(?:<strong[^>]*>[\s\S]*?<\/strong>|<b[^>]*>[\s\S]*?<\/b>)\s*:?\s*/gi,
+            /^\s*(?:<\/?(?:p|div|br)\b[^>]*>\s*)*<(strong|b|em|i|u|s|strike|del|ins|mark|small|big|sub|sup|code|kbd|samp|var|span|font)\b[^>]*>[\s\S]*?<\/\1>\s*:?\s*/i,
             ""
         );
     }
