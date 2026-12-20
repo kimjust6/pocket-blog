@@ -110,7 +110,7 @@
                                     style="--blog-title-id: blog-title-<%= heroPost.id %>">
                                     <a href="<%= heroPost.link %>" class="no-underline text-inherit after:absolute after:inset-0 after:z-0"
                                         onclick="if(window.gtag) window.gtag('event', 'click', { event_category: '<%= heroPost.itemIsClimbing ? `climbing_log` : `blog_post` %>', event_label: decodeURIComponent('<%= encodeURIComponent(heroPost.title).replace(/'/g, '%27') %>') })">
-                                        <%= heroPost.title %>
+                                        <% if (heroPost.itemIsClimbing) { %><%- include('icon.ejs', { name: 'mountain', iconClass: 'inline-block w-7 h-7 md:w-8 md:h-8 -mt-1 text-secondary dark:text-primary' }) %><% } else { %><span class="font-mono text-secondary dark:text-primary" aria-hidden="true">$</span><% } %> <%= heroPost.title %>
                                     </a>
                                 </h2>
                                 <%- include('badges.ejs', { badges: heroPost.badges, isClimbing:
@@ -196,7 +196,7 @@
                                                                 style="--blog-title-id: blog-title-<%= blog.id %>">
                                                                 <a href="<%= blog.link %>" class="no-underline text-inherit after:absolute after:inset-0 after:z-0"
                                                                     onclick="if(window.gtag) window.gtag('event', 'click', { event_category: '<%= blog.itemIsClimbing ? `climbing_log` : `blog_post` %>', event_label: decodeURIComponent('<%= encodeURIComponent(blog.title).replace(/'/g, '%27') %>') })">
-                                                                    <%= blog.title %>
+                                                                    <% if (blog.itemIsClimbing) { %><%- include('icon.ejs', { name: 'mountain', iconClass: 'inline-block w-5 h-5 -mt-0.5 text-secondary dark:text-primary' }) %><% } else { %><span class="font-mono text-secondary dark:text-primary" aria-hidden="true">$</span><% } %> <%= blog.title %>
                                                                 </a>
                                                             </h2>
                                                             <%- include('badges.ejs', { badges: blog.badges,

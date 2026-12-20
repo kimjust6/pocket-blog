@@ -269,20 +269,43 @@ watch(
                                 :blog="blog"
                                 :is-lcp="!isHomepage && index === 0"
                             />
+                            <template v-if="isHomepage && loadingMore">
+                                <article
+                                    v-for="n in 3"
+                                    :key="'skeleton-' + n"
+                                    aria-hidden="true"
+                                    class="card w-full glass-card shadow-xl overflow-hidden rounded-xl flex flex-col"
+                                >
+                                    <div class="skeleton w-full aspect-[3/2] rounded-none"></div>
+                                    <div class="card-body p-6 flex-1 flex flex-col gap-3">
+                                        <div class="skeleton h-6 w-3/4"></div>
+                                        <div class="flex gap-2">
+                                            <div class="skeleton h-5 w-16 rounded-full"></div>
+                                            <div class="skeleton h-5 w-20 rounded-full"></div>
+                                            <div class="skeleton h-5 w-14 rounded-full"></div>
+                                        </div>
+                                        <div class="space-y-2 mt-1">
+                                            <div class="skeleton h-3.5 w-full"></div>
+                                            <div class="skeleton h-3.5 w-full"></div>
+                                            <div class="skeleton h-3.5 w-2/3"></div>
+                                        </div>
+                                        <div class="skeleton h-3 w-28 mt-auto pt-3"></div>
+                                    </div>
+                                </article>
+                            </template>
                             <div
                                 v-if="isHomepage"
                                 id="infinite-scroll-trigger"
                                 ref="infiniteTrigger"
                                 v-show="hasMore"
-                                class="col-span-full py-8 flex justify-center items-center w-full min-h-[4rem]"
+                                class="col-span-full py-4 flex justify-center items-center w-full min-h-[2rem]"
                                 aria-live="polite"
                             >
                                 <span
-                                    v-show="loadingMore"
-                                    class="loading loading-spinner loading-lg text-accent"
+                                    v-if="loadingMore"
+                                    class="sr-only"
                                     role="status"
-                                    aria-label="Loading more posts"
-                                ></span>
+                                >Loading more posts</span>
                             </div>
                         </div>
                     </template>

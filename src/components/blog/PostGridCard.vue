@@ -67,6 +67,12 @@ function onImageError(e) {
                     class="no-underline text-inherit after:absolute after:inset-0 after:z-0"
                     @click="trackPostClick(blog)"
                 >
+                    <AppIcon
+                        v-if="blog.itemIsClimbing"
+                        name="mountain"
+                        icon-class="inline-block w-5 h-5 -mt-0.5 text-secondary dark:text-primary"
+                    />
+                    <span v-else class="font-mono text-secondary dark:text-primary" aria-hidden="true">$</span>
                     {{ blog.title }}
                 </router-link>
             </h2>
