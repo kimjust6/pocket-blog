@@ -109,8 +109,10 @@ describe("blog format & view-model helpers", () => {
         assert.equal(searchMeta.find((m) => m.name === "title")?.content, 'Search: "v10" | The Climbing Blog');
 
         const devMeta = [];
-        prepareBlogPostsViewData({ items: [p1] }, false, false, {}, null, { metadata: devMeta });
+        const pTagged = makeRecord("id3", { title: "Tagged Post", content1: "<p>Gamma</p>", tags: "Node ; SEO", manualPublishDate: "2026-11-01 10:00:00" });
+        prepareBlogPostsViewData({ items: [p1, pTagged] }, false, false, {}, null, { metadata: devMeta });
         assert.equal(devMeta.find((m) => m.name === "og:title")?.content, "The Development Blog");
+        assert.equal(devMeta.find((m) => m.name === "keywords")?.content, "Node, SEO");
 
         const page2Meta = [];
         prepareBlogPostsViewData({ items: [p1] }, false, false, { page: "2" }, null, { metadata: page2Meta });
@@ -137,8 +139,27 @@ describe("blog format & view-model helpers", () => {
 
         const tags = metadata.filter((m) => m.name === "article:tag").map((m) => m.content);
         assert.deepEqual(tags, ["Sport", "5.11a"]);
+        assert.equal(metadata.find((m) => m.name === "keywords")?.content, "Sport, 5.11a");
         const desc = metadata.find((m) => m.name === "description")?.content;
         assert.ok(desc.length <= 158 && desc.endsWith("..."));
+
+        const blogRec = makeRecord(
+            "b9",
+            {
+                title: "Tagged Post",
+                content1: "<p>Hello world</p>",
+                tags: "JS ; PocketBase ; SEO",
+                manualPublishDate: "2026-11-20T12:00:00Z",
+            },
+            "blog_posts"
+        );
+        const blogMeta = [];
+        applySinglePostMetadata(blogRec, false, blogMeta);
+        assert.deepEqual(
+            blogMeta.filter((m) => m.name === "article:tag").map((m) => m.content),
+            ["JS", "PocketBase", "SEO"]
+        );
+        assert.equal(blogMeta.find((m) => m.name === "keywords")?.content, "JS, PocketBase, SEO");
 
         const badDateRec = makeRecord("c10", { title: "Bad Date", content: "<p>Hi</p>", date: "not-a-date", updated: "bad" }, "climbing_posts");
         assert.doesNotThrow(() => applySinglePostMetadata(badDateRec, true, []));

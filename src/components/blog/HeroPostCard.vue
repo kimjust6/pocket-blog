@@ -63,6 +63,7 @@ function onImageError(e) {
                     size-class="lg:badge-lg"
                     wrap-class="flex flex-wrap pb-4 gap-2"
                     :stop-propagation="false"
+                    :max-tags="3"
                 />
                 <p class="text-lg text-base-content mt-4 line-clamp-4 grow-0">
                     {{ post.previewText }}

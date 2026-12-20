@@ -120,6 +120,11 @@ function prepareBlogPostsViewData(blogposts, isHomepage, isClimbing, params = {}
                 const searchTitle = `Search: "${query}" | ${cfg.searchSiteName}`;
                 setMetaFields(data.metadata, ["title", "og:title", "twitter:title"], searchTitle);
                 setOrUpdateMeta(data.metadata, "robots", "noindex, follow");
+            } else if (items.length > 0) {
+                const pageTags = [...new Set(items.flatMap((item) => (item?.badges || []).map((b) => b.text).filter(Boolean)))];
+                if (pageTags.length > 0) {
+                    setOrUpdateMeta(data.metadata, "keywords", pageTags.join(", "));
+                }
             }
         } catch (err) {
             console.error("Error preparing blog posts view metadata: ", err);

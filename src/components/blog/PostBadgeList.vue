@@ -1,4 +1,5 @@
 <script setup>
+import { computed } from 'vue';
 import { useRouter } from 'vue-router';
 import AppIcon from '../layout/AppIcon.vue';
 
@@ -8,7 +9,13 @@ const props = defineProps({
     sizeClass: { type: String, default: '' },
     wrapClass: { type: String, default: 'flex flex-wrap gap-2' },
     stopPropagation: { type: Boolean, default: false },
+    maxTags: { type: Number, default: 0 },
 });
+
+const visibleBadges = computed(() =>
+    props.maxTags > 0 ? props.badges.slice(0, props.maxTags) : props.badges
+);
+const hiddenCount = computed(() => Math.max(0, props.badges.length - visibleBadges.value.length));
 
 const router = useRouter();
 
@@ -26,7 +33,7 @@ function onBadgeClick(badge) {
 
 <template>
     <div :class="wrapClass">
-        <template v-for="(badge, idx) in badges" :key="idx + '-' + (badge.text || badge)">
+        <template v-for="(badge, idx) in visibleBadges" :key="idx + '-' + (badge.text || badge)">
             <span
                 v-if="stopPropagation"
                 role="button"
@@ -55,5 +62,13 @@ function onBadgeClick(badge) {
                 </span>
             </router-link>
         </template>
+        <span
+            v-if="hiddenCount > 0"
+            class="badge tag-pill opacity-75"
+            :class="sizeClass"
+            :title="`${hiddenCount} more tag${hiddenCount === 1 ? '' : 's'}`"
+        >
+            +{{ hiddenCount }}
+        </span>
     </div>
 </template>

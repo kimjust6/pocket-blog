@@ -1,12 +1,15 @@
 <%
     const list = Array.isArray(typeof badges !== 'undefined' ? badges : null) ? badges : []
+    const maxTagCount = (typeof maxTags === 'number' && maxTags > 0) ? maxTags : 0
+    const visibleList = maxTagCount > 0 ? list.slice(0, maxTagCount) : list
+    const hiddenCount = list.length - visibleList.length
     const baseSectionPath = (typeof isClimbing !== 'undefined' && isClimbing) ? '/climbing' : '/blog/posts'
     const sizeCls = typeof sizeClass !== 'undefined' ? sizeClass : ''
     const wrapCls = typeof wrapClass !== 'undefined' ? wrapClass : 'flex flex-wrap gap-2'
     const nestedInLink = typeof stopPropagation !== 'undefined' && stopPropagation
 %>
 <div class="<%= wrapCls %>">
-    <% list.forEach(function(badge) { %>
+    <% visibleList.forEach(function(badge) { %>
         <% const badgeHref = baseSectionPath + '?query=' + encodeURIComponent(badge.query || badge.text).replace(/'/g, '%27'); %>
         <% if (nestedInLink) { %>
             <span
@@ -31,5 +34,8 @@
             </a>
         <% } %>
     <% }); %>
+    <% if (hiddenCount > 0) { %>
+        <span class="badge tag-pill opacity-75 <%= sizeCls %>" title="<%= hiddenCount %> more tag<%= hiddenCount === 1 ? '' : 's' %>">+<%= hiddenCount %></span>
+    <% } %>
 </div>
 

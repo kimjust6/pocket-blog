@@ -3,6 +3,7 @@ import { mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { createRouter, createMemoryHistory } from 'vue-router';
 import PostGridCard from '../../src/components/blog/PostGridCard.vue';
+import PostBadgeList from '../../src/components/blog/PostBadgeList.vue';
 import SiteNavbar from '../../src/components/layout/SiteNavbar.vue';
 import BlogDetailView from '../../src/views/BlogDetailView.vue';
 import { useFeedStore } from '../../src/stores/feed';
@@ -192,5 +193,49 @@ describe('Vue 3 SFC components & theme store', () => {
             document.documentElement.style.overflow = '';
             document.body.style.overflow = '';
         }
+    });
+
+    it('caps tags on PostGridCard at 3 with a +N indicator while PostBadgeList shows all without maxTags', async () => {
+        const router = makeTestRouter();
+        await router.push('/');
+        await router.isReady();
+
+        const badges = [
+            { text: 'Tag1' },
+            { text: 'Tag2' },
+            { text: 'Tag3' },
+            { text: 'Tag4' },
+            { text: 'Tag5' },
+        ];
+
+        const cardWrapper = mount(PostGridCard, {
+            props: {
+                blog: {
+                    id: 'post-many-tags',
+                    title: 'Many Tags Post',
+                    link: '/blog/posts/many-tags/post-many-tags',
+                    badges,
+                    previewText: 'Preview',
+                    formattedDate: 'Dec 20, 2026',
+                    itemIsClimbing: false,
+                },
+            },
+            global: { plugins: [router] },
+        });
+
+        expect(cardWrapper.text()).toContain('Tag1');
+        expect(cardWrapper.text()).toContain('Tag3');
+        expect(cardWrapper.text()).not.toContain('Tag4');
+        expect(cardWrapper.text()).not.toContain('Tag5');
+        expect(cardWrapper.text()).toContain('+2');
+
+        const fullWrapper = mount(PostBadgeList, {
+            props: { badges },
+            global: { plugins: [router] },
+        });
+
+        expect(fullWrapper.text()).toContain('Tag4');
+        expect(fullWrapper.text()).toContain('Tag5');
+        expect(fullWrapper.text()).not.toContain('+2');
     });
 });

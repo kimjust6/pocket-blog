@@ -146,12 +146,14 @@ describe("seo helpers", () => {
                 { name: "og:title", content: "V5 Send" },
                 { name: "og:url", content: "https://myblog.jkim.win/climbing/v5-send/123" },
                 { name: "article:word_count", content: "400" },
+                { name: "keywords", content: "Bouldering, V5" },
             ],
         });
         assert.equal(graph["@context"], "https://schema.org");
         const types = graph["@graph"].map((n) => n["@type"]);
         assert.deepEqual(types, ["WebSite", "Person", "BreadcrumbList", "BlogPosting"]);
         assert.equal(graph["@graph"][3].wordCount, 400);
+        assert.equal(graph["@graph"][3].keywords, "Bouldering, V5");
 
         assert.equal(buildJsonLdGraph({ metadata: [{ name: "robots", content: "noindex, nofollow" }] }), null);
     });
