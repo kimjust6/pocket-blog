@@ -28,7 +28,7 @@ function onImageError(e) {
         class="card h-full flex flex-col glass-card shadow-xl blog-card-transition overflow-hidden rounded-xl relative group"
         :style="'--blog-card-id: blog-card-' + blog.id"
     >
-        <figure v-if="blog.gridImageUrl" class="h-auto md:h-48 overflow-hidden m-0 rounded-t-lg relative shrink-0">
+        <figure v-if="blog.gridImageUrl" class="h-auto md:h-48 overflow-hidden m-0 rounded-t-lg relative shrink-0 bg-base-100/60 backdrop-blur-md dark:bg-black/40 dark:backdrop-blur-none border-b border-secondary/20">
             <img
                 :src="blog.gridImageUrl"
                 :srcset="blog.imageSrcset || null"

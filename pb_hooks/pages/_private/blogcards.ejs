@@ -166,7 +166,7 @@
                                                 style="--blog-card-id: blog-card-<%= blog.id %>">
                                                 <% if (blog.gridImageUrl) { %>
                                                     <figure
-                                                        class="h-auto md:h-48 overflow-hidden m-0 rounded-t-lg relative shrink-0">
+                                                        class="h-auto md:h-48 overflow-hidden m-0 rounded-t-lg relative shrink-0 bg-base-100/60 backdrop-blur-md dark:bg-black/40 dark:backdrop-blur-none border-b border-secondary/20">
                                                         <% const isLcp=(!isHomepage && index===0); %>
                                                             <img src="<%= blog.gridImageUrl %>"
                                                                 <% if (blog.imageSrcset) { %>srcset="<%= blog.imageSrcset %>" sizes="<%= IMAGE_SIZES.grid %>"<% } %>
