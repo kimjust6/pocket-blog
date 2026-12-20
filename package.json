@@ -9,14 +9,13 @@
     "build": "vite build",
     "push2": "npx -y @mletemps/pocket-cli@latest push",
     "push": "npm run build && pockethost deploy -e \"pb_migrations/*.db*\" --restart",
-    "login": "npx phio login",
+    "login": "pockethost login",
     "update": "pocketbase update",
     "typegen": "node scripts/typegen.mjs",
     "check": "node -c pb_hooks/main.pb.js && node -c pb_hooks/pages/+middleware.js && for f in pb_hooks/pages/utils/*.js pb_public/sw.js; do node -c \"$f\" || exit 1; done",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "node --test tests/*.test.js && vitest run",
-    "postinstall": "node scripts/patch-phio.mjs"
+    "test": "node --test tests/*.test.js && vitest run"
   },
   "description": "Justin's personal blog using PocketPages and DaisyUI.",
   "author": {
@@ -36,25 +35,27 @@
   "devDependencies": {
     "@mletemps/pocket-cli": "latest",
     "@tailwindcss/typography": "^0.5.16",
-    "@vitejs/plugin-vue": "^5.2.4",
+    "@vitejs/plugin-vue": "^6.1.2",
     "@vue/test-utils": "^2.6.0",
     "autoprefixer": "^10.7.1",
     "concurrently": "^9.2.1",
     "daisyui": "^4.12.23",
     "dotenv": "^17.2.3",
     "jsdom": "^25.0.1",
-    "phio": "^0.4.0",
     "prettier": "^3.6.2",
     "prettier-plugin-ejs": "^1.0.3",
     "prettier-plugin-tailwindcss": "^0.6.14",
     "tailwindcss": "^3.4.17",
-    "vite": "^5.4.21",
-    "vitest": "^2.1.9",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2",
     "vue": "^3.5.47"
   },
   "overrides": {
     "basic-ftp": "^6.2.1",
-    "chokidar": "^4.0.3"
+    "chokidar": "^4.0.3",
+    "glob": "^15.0.9",
+    "minimatch": "^11.0.19",
+    "postcss-selector-parser": "^6.1.6"
   },
   "dependencies": {
     "pinia": "^2.3.1",
