@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia';
-import { ref } from 'vue';
+import { shallowRef } from 'vue';
 import { readJsonScript } from '../services/blogService';
 
 export const DEFAULT_SITE_NAME = 'The Justin Blog';
@@ -31,14 +31,14 @@ export const useConfigStore = defineStore('config', () => {
         staticPages: [],
     });
 
-    const siteName = ref(initialConfig.siteName || DEFAULT_SITE_NAME);
-    const currentYear = ref(initialConfig.currentYear || new Date().getFullYear());
-    const navigation = ref(initialConfig.navigation || []);
-    const socials = ref(initialConfig.socials || []);
-    const staticPages = ref(initialConfig.staticPages || []);
-    const heroCards = ref(initialConfig.heroCards || []);
-    const sections = ref(initialConfig.sections || DEFAULT_SECTION_META);
-    const baseUrl = ref(initialConfig.baseUrl || '');
+    const siteName = shallowRef(initialConfig.siteName || DEFAULT_SITE_NAME);
+    const currentYear = shallowRef(initialConfig.currentYear || new Date().getFullYear());
+    const navigation = shallowRef(initialConfig.navigation || []);
+    const socials = shallowRef(initialConfig.socials || []);
+    const staticPages = shallowRef(initialConfig.staticPages || []);
+    const heroCards = shallowRef(initialConfig.heroCards || []);
+    const sections = shallowRef(initialConfig.sections || DEFAULT_SECTION_META);
+    const baseUrl = shallowRef(initialConfig.baseUrl || '');
 
     return {
         siteName,

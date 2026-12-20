@@ -77,7 +77,7 @@
         <!-- Structured Data (JSON-LD) -->
         <% if (jsonLd) { %>
         <script type="application/ld+json">
-<%- JSON.stringify(jsonLd, null, 2).replace(/</g, '\\u003c') %>
+<%- JSON.stringify(jsonLd).replace(/</g, '\\u003c') %>
         </script>
         <% } %>
         <script id="app-config-data" type="application/json"><%- JSON.stringify(appConfig).replace(/</g, '\\u003c') %></script>
@@ -167,24 +167,34 @@
                 });
             }
         </script>
-        <!-- Google tag (gtag.js) -->
-        <script
-            async
-            src="https://www.googletagmanager.com/gtag/js?id=<%= data.gaMeasurementId %>"
-        ></script>
+        <!-- Google tag (gtag.js) - deferred until idle/load -->
         <script>
-            window.dataLayer = window.dataLayer || []
+            window.dataLayer = window.dataLayer || [];
             function gtag() {
-                dataLayer.push(arguments)
+                dataLayer.push(arguments);
             }
-            gtag('js', new Date())
+            gtag('js', new Date());
 
             gtag('config', '<%= data.gaMeasurementId %>', {
                 anonymize_ip: true,
                 allow_google_signals: false,
                 allow_ad_personalization_signals: false,
                 cookie_flags: 'SameSite=Lax;Secure'
-            })
+            });
+
+            window.addEventListener('load', function () {
+                var loadGtag = function () {
+                    var s = document.createElement('script');
+                    s.async = true;
+                    s.src = 'https://www.googletagmanager.com/gtag/js?id=<%= data.gaMeasurementId %>';
+                    document.head.appendChild(s);
+                };
+                if (typeof window.requestIdleCallback === 'function') {
+                    window.requestIdleCallback(loadGtag, { timeout: 2000 });
+                } else {
+                    setTimeout(loadGtag, 0);
+                }
+            });
         </script>
     </head>
 

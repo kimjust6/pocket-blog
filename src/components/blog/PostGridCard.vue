@@ -3,13 +3,19 @@ import AppIcon from '../layout/AppIcon.vue';
 import PostBadgeList from './PostBadgeList.vue';
 import { IMAGE_SIZES, applyImageFallback } from '../../services/blogService';
 import { trackPostClick } from '../../services/analyticsService';
+import { usePostStore } from '../../stores/post';
 
-defineProps({
+const props = defineProps({
     blog: { type: Object, required: true },
     isLcp: { type: Boolean, default: false },
 });
 
+const postStore = usePostStore();
 const gridSizes = IMAGE_SIZES.grid;
+
+function prefetchPost() {
+    postStore.prefetchPostOnIntent(props.blog);
+}
 
 function locationRoute(itemIsClimbing, query) {
     return {
@@ -25,10 +31,12 @@ function onImageError(e) {
 
 <template>
     <article
-        class="card h-full flex flex-col glass-card shadow-xl blog-card-transition overflow-hidden rounded-xl relative group"
+        class="card h-full flex flex-col glass-card blog-grid-card shadow-xl blog-card-transition overflow-hidden rounded-xl relative group"
         :style="'--blog-card-id: blog-card-' + blog.id"
+        @pointerenter="prefetchPost"
+        @focusin="prefetchPost"
     >
-        <figure v-if="blog.gridImageUrl" class="h-auto md:h-48 overflow-hidden m-0 rounded-t-lg relative shrink-0 bg-base-100/60 backdrop-blur-md dark:bg-black/40 dark:backdrop-blur-none border-b border-secondary/20">
+        <figure v-if="blog.gridImageUrl" class="h-auto md:h-48 overflow-hidden m-0 rounded-t-lg relative shrink-0 bg-base-100/80 dark:bg-black/40 border-b border-secondary/20">
             <img
                 :src="blog.gridImageUrl"
                 :srcset="blog.imageSrcset || null"

@@ -3,11 +3,12 @@ const CACHE_VERSION = 'v16';
 const STATIC_CACHE = `justin-static-${CACHE_VERSION}`;
 const IMAGES_CACHE = `justin-images-${CACHE_VERSION}`;
 const MAX_IMAGE_CACHE_ENTRIES = 100;
+const IMAGE_CACHE_TRIM_THRESHOLD = 120;
 
 function trimCache(cacheName, maxEntries) {
     caches.open(cacheName).then((cache) => {
         cache.keys().then((keys) => {
-            if (keys.length > maxEntries) {
+            if (keys.length > IMAGE_CACHE_TRIM_THRESHOLD) {
                 const excess = keys.slice(0, keys.length - maxEntries);
                 Promise.all(excess.map((key) => cache.delete(key))).catch(() => {});
             }

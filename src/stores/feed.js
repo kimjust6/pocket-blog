@@ -12,6 +12,7 @@ import {
 
 export const useFeedStore = defineStore('feed', () => {
     const listCache = new Map();
+    const pendingListRequests = new Map();
     let initialPayload = readJsonScript('initial-route-data', null);
     let resolvedRoutePayload = null;
 
@@ -52,9 +53,19 @@ export const useFeedStore = defineStore('feed', () => {
         if (listCache.has(key)) {
             return listCache.get(key);
         }
-        const { snapshot } = await fetchPostsApi(section, query, signal);
-        setBoundedCache(listCache, key, snapshot, 25);
-        return snapshot;
+        if (pendingListRequests.has(key)) {
+            return pendingListRequests.get(key);
+        }
+        const requestPromise = fetchPostsApi(section, query, signal)
+            .then(({ snapshot }) => {
+                setBoundedCache(listCache, key, snapshot, 25);
+                return snapshot;
+            })
+            .finally(() => {
+                pendingListRequests.delete(key);
+            });
+        pendingListRequests.set(key, requestPromise);
+        return requestPromise;
     }
 
     async function loadMoreHome(currentSnapshot, query = {}) {

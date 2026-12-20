@@ -10,6 +10,7 @@ import { useFeedStore } from './feed';
 
 export const usePostStore = defineStore('post', () => {
     const postCache = new Map();
+    const pendingPostRequests = new Map();
     let resolvedRoutePayload = null;
 
     function seedFromInitial() {
@@ -33,17 +34,39 @@ export const usePostStore = defineStore('post', () => {
         const climbingFlag = !!isClimbing;
         const idKey = params?.id ? `post:${climbingFlag}:id:${String(params.id)}` : null;
         const titleKey = params?.title ? `post:${climbingFlag}:title:${String(params.title)}` : null;
+        const lookupKey = idKey || titleKey;
         const cached = (idKey && postCache.get(idKey)) || (!idKey && titleKey && postCache.get(titleKey));
         if (cached) return cached;
 
-        const entry = await fetchSinglePostApi(climbingFlag, params, signal);
-        if (entry.found && entry.data?.post?.id) {
-            setBoundedCache(postCache, `post:${climbingFlag}:id:${entry.data.post.id}`, entry, 50);
-            if (!idKey && titleKey) {
-                setBoundedCache(postCache, titleKey, entry, 50);
-            }
+        if (lookupKey && pendingPostRequests.has(lookupKey)) {
+            return pendingPostRequests.get(lookupKey);
         }
-        return entry;
+
+        const requestPromise = fetchSinglePostApi(climbingFlag, params, signal)
+            .then((entry) => {
+                if (entry.found && entry.data?.post?.id) {
+                    setBoundedCache(postCache, `post:${climbingFlag}:id:${entry.data.post.id}`, entry, 50);
+                    if (!idKey && titleKey) {
+                        setBoundedCache(postCache, titleKey, entry, 50);
+                    }
+                }
+                return entry;
+            })
+            .finally(() => {
+                if (lookupKey) {
+                    pendingPostRequests.delete(lookupKey);
+                }
+            });
+
+        if (lookupKey) {
+            pendingPostRequests.set(lookupKey, requestPromise);
+        }
+        return requestPromise;
+    }
+
+    function prefetchPostOnIntent(blog) {
+        if (!blog || !blog.id) return;
+        fetchSinglePost(!!blog.itemIsClimbing, { id: blog.id, title: blog.slug }).catch(() => {});
     }
 
     async function prefetchRoute(to, signal) {
@@ -83,6 +106,7 @@ export const usePostStore = defineStore('post', () => {
         seedFromInitial,
         consumeResolvedPayload,
         fetchSinglePost,
+        prefetchPostOnIntent,
         prefetchRoute,
     };
 });

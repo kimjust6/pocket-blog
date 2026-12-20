@@ -239,15 +239,17 @@ function getLatestBlogUpdateDate() {
     const candidates = [POCKET_BLOGPOSTS, POCKET_CLIMBING_POSTS]
     for (const collection of candidates) {
         try {
-            const rows = $app.findRecordsByFilter(
-                collection,
-                "isDeleted = false",
-                "-updated,-created",
-                1,
-                0
-            )
+            const cfg = getPostTypeConfig(collection)
+            const rows = arrayOf(new DynamicModel({ updated: '', created: '' }))
+            $app.db()
+                .select('updated', 'created')
+                .from(cfg.tableName)
+                .where($dbx.exp('isDeleted = 0'))
+                .orderBy('updated DESC', 'created DESC')
+                .limit(1)
+                .all(rows)
             if (rows && rows.length > 0) {
-                const candidateDate = rows[0].getString("updated") || rows[0].getString("created") || null
+                const candidateDate = rows[0].updated || rows[0].created || null
                 if (candidateDate && (!latest || new Date(candidateDate) > new Date(latest))) {
                     latest = candidateDate
                 }
@@ -407,10 +409,12 @@ function getAdjacentPosts(currentRecord, isClimbing = false) {
 
     const fetchNeighbor = (op, dir) => {
         try {
-            const rows = arrayOf(new DynamicModel({ id: '' }));
+            const modelShape = { id: '', title: '', created: '' };
+            modelShape[sortField] = '';
+            const rows = arrayOf(new DynamicModel(modelShape));
             $app.db()
                 .newQuery(
-                    `SELECT id FROM ${cfg.tableName}
+                    `SELECT id, title, ${sortField}, created FROM ${cfg.tableName}
                      WHERE isDeleted = 0 AND id != {:id}
                        AND (${dateExpr} ${op} {:date} OR (${dateExpr} = {:date} AND created ${op} {:created}))
                      ORDER BY ${dateExpr} ${dir}, created ${dir}
@@ -418,9 +422,14 @@ function getAdjacentPosts(currentRecord, isClimbing = false) {
                 )
                 .bind({ id: currentId, date: dateVal, created: currentCreated })
                 .all(rows);
-            const neighborId = rows && rows.length > 0 ? rows[0].id : null;
-            if (!neighborId) return null;
-            return $app.findFirstRecordByFilter(cfg.collection, 'id = {:id} && isDeleted = false', { id: neighborId });
+            const row = rows && rows.length > 0 ? rows[0] : null;
+            if (!row || !row.id) return null;
+            return {
+                id: row.id,
+                getString(key) {
+                    return row[key] != null ? String(row[key]) : '';
+                },
+            };
         } catch (_) {
             return null;
         }

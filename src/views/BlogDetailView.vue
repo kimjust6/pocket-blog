@@ -32,6 +32,7 @@ const scrollProgress = ref(0);
 const linkCopied = ref(false);
 const lightboxImage = ref(null);
 let copyTimer = null;
+let scrollTicking = false;
 
 function applyDetailEntry(entry) {
     const json = entry.data || {};
@@ -111,6 +112,7 @@ function onImageError(e) {
 }
 
 function updateScrollProgress() {
+    scrollTicking = false;
     if (typeof window === 'undefined' || !articleRef.value) {
         scrollProgress.value = 0;
         return;
@@ -123,6 +125,13 @@ function updateScrollProgress() {
     }
     const scrolled = Math.max(0, -rect.top);
     scrollProgress.value = Math.min(1, scrolled / totalScrollable);
+}
+
+function onScroll() {
+    if (!scrollTicking) {
+        scrollTicking = true;
+        window.requestAnimationFrame(updateScrollProgress);
+    }
 }
 
 function copyPostLink() {
@@ -168,13 +177,13 @@ function onKeydown(e) {
 }
 
 onMounted(() => {
-    window.addEventListener('scroll', updateScrollProgress, { passive: true });
+    window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('keydown', onKeydown);
     updateScrollProgress();
 });
 
 onBeforeUnmount(() => {
-    window.removeEventListener('scroll', updateScrollProgress);
+    window.removeEventListener('scroll', onScroll);
     window.removeEventListener('keydown', onKeydown);
     setScrollLocked(false);
     if (copyTimer) clearTimeout(copyTimer);

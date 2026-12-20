@@ -36,7 +36,7 @@ const heroCards = computed(() =>
 <template>
     <div class="hero bg-base-100 not-prose bg-cover bg-center -mt-16">
         <div class="hero-content pt-24 lg:pt-36 text-center text-base-content">
-            <div class="max-w-4xl bg-base-100/60 backdrop-blur-lg md:p-8 rounded-xl">
+            <div class="max-w-4xl bg-base-100/85 md:p-8 rounded-xl">
                 <router-link to="/" class="no-underline" aria-label="Go to Homepage">
                     <h1 class="text-5xl font-bold text-accent">
                         {{ siteName }}

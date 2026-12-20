@@ -8,15 +8,20 @@
     }
 
     .glass-card {
-        @apply glass-surface hover:bg-base-300/70 dark:hover:bg-base-300/90 transition-all duration-300 border border-secondary/20 hover:border-secondary/50;
+        @apply dark:bg-base-300/85 bg-base-300/90 hover:bg-base-300 dark:hover:bg-base-300 transition-[background-color,border-color,box-shadow] duration-300 border border-secondary/20 hover:border-secondary/50;
+    }
+
+    .blog-grid-card {
+        content-visibility: auto;
+        contain-intrinsic-size: auto 380px;
     }
 
     .tag-pill {
-        @apply bg-base-100/60 backdrop-blur-md border border-accent/30 shadow-md text-base-content text-nowrap hover:bg-accent hover:text-accent-content hover:border-accent hover:shadow-lg hover:shadow-accent/30 hover:-translate-y-0.5 hover:scale-105 active:scale-95 transition-all duration-200 cursor-pointer z-10 relative;
+        @apply bg-base-100/90 border border-accent/30 shadow-md text-base-content text-nowrap hover:bg-accent hover:text-accent-content hover:border-accent hover:shadow-lg hover:shadow-accent/30 hover:-translate-y-0.5 hover:scale-105 active:scale-95 transition-[transform,background-color,color,border-color,box-shadow] duration-200 cursor-pointer z-10 relative;
     }
 
     .location-pill {
-        @apply absolute bottom-3 left-3 flex items-center gap-1.5 py-1 px-2.5 bg-base-100/60 backdrop-blur-md border border-white/20 shadow-md text-base-content text-xs font-medium rounded-full z-10 hover:bg-accent hover:text-accent-content hover:border-accent hover:shadow-lg hover:shadow-accent/30 hover:-translate-y-0.5 hover:scale-105 active:scale-95 transition-all duration-200 cursor-pointer;
+        @apply absolute bottom-3 left-3 flex items-center gap-1.5 py-1 px-2.5 bg-base-100/85 border border-white/20 shadow-md text-base-content text-xs font-medium rounded-full z-10 hover:bg-accent hover:text-accent-content hover:border-accent hover:shadow-lg hover:shadow-accent/30 hover:-translate-y-0.5 hover:scale-105 active:scale-95 transition-[transform,background-color,color,border-color,box-shadow] duration-200 cursor-pointer;
     }
 }
 

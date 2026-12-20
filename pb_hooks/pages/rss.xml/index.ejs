@@ -13,90 +13,99 @@
   } = require(`${__hooks}/pages/utils/format.js`)
   const { getAllPosts } = require(`${__hooks}/pages/utils/pocket.js`)
 
+  const { getCachedOrCompute } = require(`${__hooks}/pages/utils/cache.js`)
+
   const RSS_ITEM_LIMIT = 50
-
-  let devPosts = []
-  try {
-    devPosts = (getAllPosts("blog", "-manualPublishDate,-updated", RSS_ITEM_LIMIT) || []).map(p => ({
-      record: p,
-      isClimbing: false,
-      date: new Date(getPostDateRaw(p, false) || Date.now()),
-    }))
-  } catch (err) {
-    console.error("Error loading blog posts for RSS:", err)
-  }
-
-  let climbingPosts = []
-  try {
-    climbingPosts = (getAllPosts("climbing", "-date", RSS_ITEM_LIMIT) || []).map(p => ({
-      record: p,
-      isClimbing: true,
-      date: new Date(getPostDateRaw(p, true) || Date.now()),
-    }))
-  } catch (err) {
-    console.error("Error loading climbing posts for RSS:", err)
-  }
-
-  const allPosts = [...devPosts, ...climbingPosts]
-    .sort((a, b) => b.date.getTime() - a.date.getTime())
-    .slice(0, RSS_ITEM_LIMIT)
-  const baseUrl = getBaseUrl()
+  const RSS_CACHE_TTL_MS = 5 * 60 * 1000
 
   const topicParam = String(params?.topic || params?.section || '').toLowerCase()
   const filterDevOnly = topicParam === 'blog' || topicParam === 'dev' || topicParam === 'posts'
   const filterClimbOnly = topicParam === 'climbing' || topicParam === 'climb'
+  const cacheKey = `rss:${filterDevOnly ? 'blog' : filterClimbOnly ? 'climbing' : 'all'}`
 
-  let activePosts = allPosts
-  let feedTitle = SITE_NAME
-  let feedLink = baseUrl
-  let selfLink = `${baseUrl}/rss.xml`
+  const rss = getCachedOrCompute(cacheKey, RSS_CACHE_TTL_MS, () => {
+    let devPosts = []
+    if (!filterClimbOnly) {
+      try {
+        devPosts = (getAllPosts("blog", "-manualPublishDate,-updated", RSS_ITEM_LIMIT) || []).map(p => ({
+          record: p,
+          isClimbing: false,
+          date: new Date(getPostDateRaw(p, false) || Date.now()),
+        }))
+      } catch (err) {
+        console.error("Error loading blog posts for RSS:", err)
+      }
+    }
 
-  if (filterDevOnly) {
-    activePosts = devPosts
-    feedTitle = `${SITE_NAME} - Software Development`
-    feedLink = `${baseUrl}/blog/posts`
-    selfLink = `${baseUrl}/rss.xml?topic=dev`
-  } else if (filterClimbOnly) {
-    activePosts = climbingPosts
-    feedTitle = `${SITE_NAME} - Climbing Journal`
-    feedLink = `${baseUrl}/climbing`
-    selfLink = `${baseUrl}/rss.xml?topic=climbing`
-  }
+    let climbingPosts = []
+    if (!filterDevOnly) {
+      try {
+        climbingPosts = (getAllPosts("climbing", "-date", RSS_ITEM_LIMIT) || []).map(p => ({
+          record: p,
+          isClimbing: true,
+          date: new Date(getPostDateRaw(p, true) || Date.now()),
+        }))
+      } catch (err) {
+        console.error("Error loading climbing posts for RSS:", err)
+      }
+    }
 
-  const buildDate = new Date().toUTCString()
-  const description = `${feedTitle} - Software engineering lessons, personal mistakes, and climbing notes by ${AUTHOR_NAME}.`
+    const allPosts = [...devPosts, ...climbingPosts]
+      .sort((a, b) => b.date.getTime() - a.date.getTime())
+      .slice(0, RSS_ITEM_LIMIT)
+    const baseUrl = getBaseUrl()
 
-  const items = activePosts.map(({ record: post, isClimbing, date }) => {
-    const pubDate = date.toUTCString()
-    const title = post.getString('title') || 'Untitled'
-    const postLink = `${baseUrl}${getPostUrl(post.id, title, isClimbing)}`
+    let activePosts = allPosts
+    let feedTitle = SITE_NAME
+    let feedLink = baseUrl
+    let selfLink = `${baseUrl}/rss.xml`
 
-    const rawContent = isClimbing
-      ? post.getString('content') || ''
-      : `${post.getString('content1') || ''}${post.getString('content2') || ''}`
+    if (filterDevOnly) {
+      activePosts = devPosts
+      feedTitle = `${SITE_NAME} - Software Development`
+      feedLink = `${baseUrl}/blog/posts`
+      selfLink = `${baseUrl}/rss.xml?topic=dev`
+    } else if (filterClimbOnly) {
+      activePosts = climbingPosts
+      feedTitle = `${SITE_NAME} - Climbing Journal`
+      feedLink = `${baseUrl}/climbing`
+      selfLink = `${baseUrl}/rss.xml?topic=climbing`
+    }
 
-    const preview = extractPreviewText(rawContent)
-    const postDesc = preview.substring(0, 300) + (preview.length > 300 ? '...' : '')
-    const fullContent = toNoCookie(rawContent)
-    const rawImgUrl = getImageUrl(post)
-    const imgUrl = rawImgUrl ? `${baseUrl}${rawImgUrl}` : null
+    const buildDate = new Date().toUTCString()
+    const description = `${feedTitle} - Software engineering lessons, personal mistakes, and climbing notes by ${AUTHOR_NAME}.`
 
-    const tags = isClimbing
-      ? ['Climbing', post.getString('climbType')].filter(Boolean)
-      : ['Software Development', ...extractPostTags(post, false)]
+    const items = activePosts.map(({ record: post, isClimbing, date }) => {
+      const pubDate = date.toUTCString()
+      const title = post.getString('title') || 'Untitled'
+      const postLink = `${baseUrl}${getPostUrl(post.id, title, isClimbing)}`
 
-    const categoriesXml = tags.map(t => `      <category><![CDATA[${escapeCdata(t)}]]></category>`).join('\n')
+      const rawContent = isClimbing
+        ? post.getString('content') || ''
+        : `${post.getString('content1') || ''}${post.getString('content2') || ''}`
 
-    let mediaXml = ''
-    if (imgUrl) {
-      const mime = imgUrl.endsWith('.webp') ? 'image/webp' : (imgUrl.endsWith('.png') ? 'image/png' : 'image/jpeg')
-      mediaXml = `
+      const preview = extractPreviewText(rawContent)
+      const postDesc = preview.substring(0, 300) + (preview.length > 300 ? '...' : '')
+      const fullContent = toNoCookie(rawContent)
+      const rawImgUrl = getImageUrl(post)
+      const imgUrl = rawImgUrl ? `${baseUrl}${rawImgUrl}` : null
+
+      const tags = isClimbing
+        ? ['Climbing', post.getString('climbType')].filter(Boolean)
+        : ['Software Development', ...extractPostTags(post, false)]
+
+      const categoriesXml = tags.map(t => `      <category><![CDATA[${escapeCdata(t)}]]></category>`).join('\n')
+
+      let mediaXml = ''
+      if (imgUrl) {
+        const mime = imgUrl.endsWith('.webp') ? 'image/webp' : (imgUrl.endsWith('.png') ? 'image/png' : 'image/jpeg')
+        mediaXml = `
       <media:content url="${escapeXml(imgUrl)}" medium="image" />
       <media:thumbnail url="${escapeXml(imgUrl)}" />
       <enclosure url="${escapeXml(imgUrl)}" type="${escapeXml(mime)}" length="0" />`
-    }
+      }
 
-    return `
+      return `
     <item>
       <title><![CDATA[${escapeCdata(title)}]]></title>
       <link>${escapeXml(postLink)}</link>
@@ -107,9 +116,9 @@ ${categoriesXml}
       <description><![CDATA[${escapeCdata(postDesc)}]]></description>
       <content:encoded><![CDATA[${escapeCdata(fullContent)}]]></content:encoded>${mediaXml}
     </item>`
-  }).join('')
+    }).join('')
 
-  const rss = `<?xml version="1.0" encoding="UTF-8" ?>
+    return `<?xml version="1.0" encoding="UTF-8" ?>
 <rss version="2.0"
      xmlns:atom="http://www.w3.org/2005/Atom"
      xmlns:content="http://purl.org/rss/1.0/modules/content/"
@@ -132,6 +141,7 @@ ${categoriesXml}
 ${items}
   </channel>
 </rss>`
+  })
 
   response.header('Content-Type', 'application/xml; charset=utf-8')
   response.header('Cache-Control', 'public, max-age=1800, stale-while-revalidate=86400')

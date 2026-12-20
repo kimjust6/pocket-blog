@@ -1,101 +1,110 @@
 <script server>
   const { getSitemapData } = require(`${__hooks}/pages/utils/blog.js`)
   const { escapeXml, getImageUrl, getPostUrl, safeToIsoString } = require(`${__hooks}/pages/utils/format.js`)
-  const sitemapData = getSitemapData()
-  const postsBlog = (typeof blogposts !== 'undefined' ? blogposts : sitemapData.blogposts) || []
-  const postsClimb = (typeof climbingposts !== 'undefined' ? climbingposts : sitemapData.climbingposts) || []
-  const siteBaseUrl = sitemapData.baseUrl
+  const { getCachedOrCompute } = require(`${__hooks}/pages/utils/cache.js`)
 
   response.header('Content-Type', 'application/xml; charset=utf-8')
   response.header('Cache-Control', 'public, max-age=3600, stale-while-revalidate=86400')
 
-  const safeIsoDate = (rawDate) =>
-    (safeToIsoString(rawDate) || new Date().toISOString()).replace(/\.\d{3}Z$/, 'Z')
+  const useOverrides = typeof blogposts !== 'undefined' || typeof climbingposts !== 'undefined'
+  const buildSitemapXml = () => {
+    const sitemapData = getSitemapData()
+    const postsBlog = (typeof blogposts !== 'undefined' ? blogposts : sitemapData.blogposts) || []
+    const postsClimb = (typeof climbingposts !== 'undefined' ? climbingposts : sitemapData.climbingposts) || []
+    const siteBaseUrl = sitemapData.baseUrl
 
-  const latestBlogUpdate = (postsBlog && postsBlog.length > 0)
-    ? safeIsoDate(postsBlog[0].getString('updated') || postsBlog[0].getString('created'))
-    : safeIsoDate()
+    const safeIsoDate = (rawDate) =>
+      (safeToIsoString(rawDate) || new Date().toISOString()).replace(/\.\d{3}Z$/, 'Z')
 
-  const latestClimbingUpdate = (postsClimb && postsClimb.length > 0)
-    ? safeIsoDate(postsClimb[0].getString('updated') || postsClimb[0].getString('date') || postsClimb[0].getString('created'))
-    : safeIsoDate()
+    const latestBlogUpdate = (postsBlog && postsBlog.length > 0)
+      ? safeIsoDate(postsBlog[0].getString('updated') || postsBlog[0].getString('created'))
+      : safeIsoDate()
 
-  const staticPages = [
-    { loc: `${siteBaseUrl}/`,           lastmod: latestBlogUpdate,     priority: '1.00', changefreq: 'weekly' },
-    { loc: `${siteBaseUrl}/blog/posts`, lastmod: latestBlogUpdate,     priority: '0.90', changefreq: 'daily'  },
-    { loc: `${siteBaseUrl}/climbing`,   lastmod: latestClimbingUpdate, priority: '0.90', changefreq: 'daily'  },
-    { loc: `${siteBaseUrl}/faq`,        lastmod: latestBlogUpdate,     priority: '0.60', changefreq: 'monthly' },
-    { loc: `${siteBaseUrl}/privacy`,    lastmod: latestBlogUpdate,     priority: '0.30', changefreq: 'yearly'  },
-    { loc: `${siteBaseUrl}/terms`,      lastmod: latestBlogUpdate,     priority: '0.30', changefreq: 'yearly'  },
-  ]
+    const latestClimbingUpdate = (postsClimb && postsClimb.length > 0)
+      ? safeIsoDate(postsClimb[0].getString('updated') || postsClimb[0].getString('date') || postsClimb[0].getString('created'))
+      : safeIsoDate()
 
-  const renderUrl = ({ loc, lastmod, changefreq, priority, image }) => {
-    let xml = `  <url>
+    const staticPages = [
+      { loc: `${siteBaseUrl}/`,           lastmod: latestBlogUpdate,     priority: '1.00', changefreq: 'weekly' },
+      { loc: `${siteBaseUrl}/blog/posts`, lastmod: latestBlogUpdate,     priority: '0.90', changefreq: 'daily'  },
+      { loc: `${siteBaseUrl}/climbing`,   lastmod: latestClimbingUpdate, priority: '0.90', changefreq: 'daily'  },
+      { loc: `${siteBaseUrl}/faq`,        lastmod: latestBlogUpdate,     priority: '0.60', changefreq: 'monthly' },
+      { loc: `${siteBaseUrl}/privacy`,    lastmod: latestBlogUpdate,     priority: '0.30', changefreq: 'yearly'  },
+      { loc: `${siteBaseUrl}/terms`,      lastmod: latestBlogUpdate,     priority: '0.30', changefreq: 'yearly'  },
+    ]
+
+    const renderUrl = ({ loc, lastmod, changefreq, priority, image }) => {
+      let xml = `  <url>
     <loc>${escapeXml(loc)}</loc>
     <lastmod>${escapeXml(lastmod)}</lastmod>
     <changefreq>${escapeXml(changefreq)}</changefreq>
     <priority>${escapeXml(priority)}</priority>`
-    if (image && image.loc) {
-      xml += `
+      if (image && image.loc) {
+        xml += `
     <image:image>
       <image:loc>${escapeXml(image.loc)}</image:loc>`
-      if (image.title) {
-        xml += `
+        if (image.title) {
+          xml += `
       <image:title>${escapeXml(image.title)}</image:title>`
-      }
-      if (image.caption) {
-        xml += `
+        }
+        if (image.caption) {
+          xml += `
       <image:caption>${escapeXml(image.caption)}</image:caption>`
-      }
-      xml += `
+        }
+        xml += `
     </image:image>`
+      }
+      xml += `\n  </url>`
+      return xml
     }
-    xml += `\n  </url>`
-    return xml
-  }
 
-  const xmlStaticPages = staticPages.map(renderUrl).join('\n')
+    const xmlStaticPages = staticPages.map(renderUrl).join('\n')
 
-  const xmlBlogposts = postsBlog
-    .filter((post) => post && post.id)
-    .map((post) => {
-      const rawImgUrl = getImageUrl(post)
-      const imgUrl = rawImgUrl ? `${siteBaseUrl}${rawImgUrl}` : null
-      const postTitle = post.getString('title') || 'Untitled'
-      const coverAlt = post.getString('coverImageAlt') || postTitle
-      return renderUrl({
-        loc: `${siteBaseUrl}${getPostUrl(post.id, postTitle, false)}`,
-        lastmod: safeIsoDate(post.getString('updated') || post.getString('created')),
-        changefreq: 'weekly',
-        priority: '0.80',
-        image: imgUrl ? { loc: imgUrl, title: postTitle, caption: coverAlt } : null,
+    const xmlBlogposts = postsBlog
+      .filter((post) => post && post.id)
+      .map((post) => {
+        const rawImgUrl = getImageUrl(post)
+        const imgUrl = rawImgUrl ? `${siteBaseUrl}${rawImgUrl}` : null
+        const postTitle = post.getString('title') || 'Untitled'
+        const coverAlt = post.getString('coverImageAlt') || postTitle
+        return renderUrl({
+          loc: `${siteBaseUrl}${getPostUrl(post.id, postTitle, false)}`,
+          lastmod: safeIsoDate(post.getString('updated') || post.getString('created')),
+          changefreq: 'weekly',
+          priority: '0.80',
+          image: imgUrl ? { loc: imgUrl, title: postTitle, caption: coverAlt } : null,
+        })
       })
-    })
-    .join('\n')
+      .join('\n')
 
-  const xmlClimbingposts = postsClimb
-    .filter((post) => post && post.id)
-    .map((post) => {
-      const rawImgUrl = getImageUrl(post)
-      const imgUrl = rawImgUrl ? `${siteBaseUrl}${rawImgUrl}` : null
-      const postTitle = post.getString('title') || 'Untitled'
-      return renderUrl({
-        loc: `${siteBaseUrl}${getPostUrl(post.id, postTitle, true)}`,
-        lastmod: safeIsoDate(post.getString('updated') || post.getString('date') || post.getString('created')),
-        changefreq: 'weekly',
-        priority: '0.70',
-        image: imgUrl ? { loc: imgUrl, title: postTitle, caption: postTitle } : null,
+    const xmlClimbingposts = postsClimb
+      .filter((post) => post && post.id)
+      .map((post) => {
+        const rawImgUrl = getImageUrl(post)
+        const imgUrl = rawImgUrl ? `${siteBaseUrl}${rawImgUrl}` : null
+        const postTitle = post.getString('title') || 'Untitled'
+        return renderUrl({
+          loc: `${siteBaseUrl}${getPostUrl(post.id, postTitle, true)}`,
+          lastmod: safeIsoDate(post.getString('updated') || post.getString('date') || post.getString('created')),
+          changefreq: 'weekly',
+          priority: '0.70',
+          image: imgUrl ? { loc: imgUrl, title: postTitle, caption: postTitle } : null,
+        })
       })
-    })
-    .join('\n')
+      .join('\n')
 
-  const sections = [xmlStaticPages, xmlBlogposts, xmlClimbingposts].filter(Boolean).join('\n')
+    const sections = [xmlStaticPages, xmlBlogposts, xmlClimbingposts].filter(Boolean).join('\n')
 
-  const xmlSnippet = `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
-        xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
+    return `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap-image/1.1"
+        xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${sections}
 </urlset>`
+  }
+
+  const xmlSnippet = useOverrides
+    ? buildSitemapXml()
+    : getCachedOrCompute('sitemap:main', 5 * 60 * 1000, buildSitemapXml)
 
   response.write(xmlSnippet)
 </script>

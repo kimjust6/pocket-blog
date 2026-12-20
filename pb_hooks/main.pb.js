@@ -170,3 +170,16 @@ cronAdd("purge_old_zendesk_tickets", "0 3 * * 0", () => {
         $app.logger().error("[CRON] Error pruning old zendesk_tickets records", "error", err);
     }
 });
+
+// Invalidate RSS & sitemap caches when posts are created, updated, or deleted
+function invalidateFeedCaches() {
+    try {
+        const { invalidateCache } = require(`${__hooks}/pages/utils/cache.js`);
+        invalidateCache("rss:");
+        invalidateCache("sitemap:");
+    } catch (_) {}
+}
+
+onRecordAfterCreateSuccess(invalidateFeedCaches, "blog_posts", "climbing_posts");
+onRecordAfterUpdateSuccess(invalidateFeedCaches, "blog_posts", "climbing_posts");
+onRecordAfterDeleteSuccess(invalidateFeedCaches, "blog_posts", "climbing_posts");
